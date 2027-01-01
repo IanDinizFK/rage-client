@@ -37,7 +37,15 @@ Notebook na tomada, 16 + 4 GB DDR4-3200, driver 26.12.1, plano de alto desempenh
 
 O 1% pior sem ajuste foi de 49,4 a 60,3, então diferenças pequenas nele não dizem nada.
 
-**Limite:** energia e vídeo. O chip ficou perto de 21 W o tempo todo, a GPU em 1900 MHz na maior parte do teste e a temperatura perto de 65 °C.
+Depois, já sem MSAA:
+
+| Teste | Corridas | FPS | 1% pior | Watts | Leitura |
+|---|---|---|---|---|---|
+| Modo automático da Lenovo | 2 | 132,2 | 64,8 | 21 a 22 | base |
+| Adrenalin: filtro de textura em Desempenho e otimização de superfície ligada | 1 | 128,5 | 65,6 | 21 | sem sinal de ganho, uma corrida só |
+| O de cima, com o modo de desempenho da Lenovo (Fn+Q) | 5 | 132,5 | 68,4 | 24 a 25 | igual no FPS |
+
+**Limite:** o vídeo. Baixar a resolução ou o MSAA subiu o FPS, com a GPU em 1900 MHz na maior parte do teste e perto de 65 °C. O chip ficava em 21 W, mas liberar 4 W a mais não mudou o FPS médio, então a energia não é o limite principal. A suspeita é a velocidade da RAM, com pentes de 16 + 4 GB. Isso ainda não foi provado.
 
 ## O que esses dados mudaram no app
 
