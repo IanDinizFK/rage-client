@@ -19,7 +19,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("RAGE CLIENT")]
 [assembly: AssemblyProduct("RAGE CLIENT")]
-[assembly: AssemblyVersion("0.5.0.0")]
+[assembly: AssemblyVersion("0.6.0.0")]
 
 namespace Rage
 {
@@ -28,7 +28,7 @@ namespace Rage
     {
         const string SettingsKey = @"HKEY_CURRENT_USER\Software\RageClient";
         static readonly CultureInfo Br = new CultureInfo("pt-BR");
-        static readonly string[] Pages = { "Jogar", "Otim", "Pacote", "Medir", "Raio" }; // na ordem do topo. Otim e Pacote sao abas da mesma pagina
+        static readonly string[] Pages = { "Jogar", "Treinar", "Otim", "Pacote", "Medir", "Raio" }; // na ordem do topo. Otim e Pacote sao abas da mesma pagina
         static readonly string[][] Presets = {
             new[] { "manter", "Não mexe nos seus gráficos." },
             new[] { "competitivo", "MSAA 4x e sombras altas para ver o inimigo, resto no mínimo." },
@@ -56,13 +56,15 @@ namespace Rage
         static Window w; static readonly Engine engine = new Engine();
         static List<Measure> history = new List<Measure>();
         static Score[] runs; static int current = -1; static bool warming; static Options used; // medicao em andamento
-        static readonly Engine.Report[] reports = new Engine.Report[2]; static int set; // 0 = nossas otimizacoes, 1 = tela e Windows
+        static readonly Engine.Report[] reports = new Engine.Report[2]; static int set; // 0 = nossas otimizacoes (Each), 1 = tela e Windows (Win)
         static Engine.Report report { get { return reports[set]; } set { reports[set] = value; } }
         static List<GameMatch> games = new List<GameMatch>(); static int winRuns = 14;
         static List<Engine.Trial> trials; static int done, total; static string trying; // uma por uma
+        static bool cap, flat; // energia: segurar a CPU em PC sem placa dedicada, tambem escolhido pela medicao
         static bool soft, threads = true; // como prender os nucleos: escolhido pela medicao
         static bool busy; static DateTime playing; static string page = "Jogar", rivals = "";
         static string work = ""; // o que esta sendo feito fora da partida e da medicao
+        static Func<bool> gameOpen = () => Game.Find() != null; // a foto responde por conta propria, com ou sem o CS2 aberto neste PC
         static bool preview; // --shot e --preview: nada e aplicado, medido nem salvo
         class Score { public double Avg, Low; }
 
@@ -96,19 +98,19 @@ namespace Rage
                 using (var s = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("Main.xaml"))) w = (Window)XamlReader.Parse(s.ReadToEnd().Replace("assembly=RageClient", "assembly=" + Assembly.GetExecutingAssembly().GetName().Name));
                 w.Icon = BitmapFrame.Create(new Uri("pack://application:,,,/favicon-64.png"));
                 w.Width = Math.Min(w.Width, SystemParameters.WorkArea.Width); w.Height = Math.Min(w.Height, SystemParameters.WorkArea.Height);
-                BuildRows(); BuildPack(); Load();
+                BuildRows(); BuildPack(); BuildTrain(); Load(); LoadServers();
                 Text("Hardware", Cpu.Model().Replace(" 8-Core Processor", "").Replace("(R)", "").Replace("(TM)", ""));
                 engine.Log += s => Ui(() => { var t = El<TextBlock>("LogText"); t.Text += (t.Text == "" ? "" : "\n") + DateTime.Now.ToString("HH:mm:ss") + "   " + Friendly(s); El<ScrollViewer>("Scroll").ScrollToEnd(); });
                 engine.Progress += (id, state, detail) => Ui(() => OnStep(id, state, detail));
                 engine.Played += m => Ui(() => { games.Insert(0, m); if (games.Count > 30) games.RemoveAt(30); Save(); Refresh(); });
-                Wire(); Move.Off = shot; Refresh();
+                Wire(); Move.Off = offline = shot; Refresh();
                 if (shot) { Shot(args); return; }
 
                 var clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
                 clock.Tick += delegate { Tick(); }; clock.Start();
                 bool open = Game.Find() != null; Move.Quiet = open; if (Move.On) Open();
                 if (preview) DemoData(); else w.Loaded += delegate { if (engine.LoadJournal()) Work("Desfazendo a última sessão", engine.Restore); };
-                w.Loaded += delegate { Peek(); El<Button>("Go").Focus(); };
+                w.Loaded += delegate { Peek(); El<Button>("Go").Focus(); if (!preview) Task.Run(() => Deep.Load()).ContinueWith(t => { if (!t.IsFaulted) Ui(() => { if (pack == null) pack = t.Result; Refresh(); }); }); }; // o pacote pode estar esperando reinicio ou medicao
                 w.Closing += delegate { if (preview) return; Save(); engine.Cancel = true; for (int i = 0; i < 300 && engine.Active; i++) Thread.Sleep(100); };
                 new Application().Run(w);
             }
@@ -135,7 +137,7 @@ namespace Rage
 
         static void Wire()
         {
-            foreach (string n in new[] { "Jogar", "Medir", "Raio" }) { string id = n; El<RadioButton>("Nav" + n).Checked += delegate { Go(id); }; }
+            foreach (string n in new[] { "Jogar", "Treinar", "Medir", "Raio" }) { string id = n; El<RadioButton>("Nav" + n).Checked += delegate { Go(id); }; }
             El<RadioButton>("NavOtim").Checked += delegate { Go(Is("TabWin") ? "Pacote" : "Otim"); };
             El<RadioButton>("TabGame").Checked += delegate { if (Is("NavOtim")) Go("Otim"); }; El<RadioButton>("TabWin").Checked += delegate { if (Is("NavOtim")) Go("Pacote"); };
             foreach (string n in Presets.Select(p => p[0]).Concat(Screens.Concat(Colors).Select(x => x[0])).Concat(new[] { "Quick", "Full", "Games", "Steam", "Faceit" })) El<RadioButton>(n).Checked += delegate { Refresh(); };
@@ -143,16 +145,17 @@ namespace Rage
             El<RadioButton>("Win").Checked += delegate { set = 1; if (!preview) Task.Run(() => Engine.TrialsWindowsHere().Count * 2 + 2).ContinueWith(t => { if (!t.IsFaulted) Ui(() => { winRuns = t.Result; Refresh(); }); }); Refresh(); };
             El<RadioButton>("Ip").Checked += delegate { Refresh(); El<TextBox>("Address").Focus(); }; El<TextBox>("Address").TextChanged += delegate { Refresh(); };
             Click("PackGo", PackGo); Click("PackAlt", PackAlt); Click("Point", () => Work("Criando o ponto de restauração", engine.RestorePoint));
-            Click("UseBest", UseBest); Click("Again", () => EachBench(true)); Click("RaioAgain", XRay);
-            Click("ToOtim", () => Nav("Otim")); Click("ToMedir", () => Nav("Medir")); Click("Go", Play);
-            Click("Stop", () => { if (engine.Active) { engine.Cancel = true; El<Button>("Stop").IsEnabled = false; Say("Headline", "Desfazendo"); Refresh(); } else { Show("RunPanel", false); Show("IdlePanel", true); Refresh(); Move.Enter(El<FrameworkElement>("IdlePanel"), -20, 0); } });
+            Click("UseBest", UseBest); Click("Retest", Bench); Click("Again", () => EachBench(true)); Click("RaioAgain", XRay);
+            Click("MoreJogar", () => More("Jogar")); Click("MoreOtim", () => More("Otim")); Click("MoreMedir", () => More("Medir"));
+            Click("ToOtim", () => Nav("Otim")); Click("ToMedir", () => { Pick("Quick"); Nav("Medir"); }); Click("Go", () => { training = null; Play(); });
+            Click("Stop", () => { if (engine.Active) { engine.Cancel = true; El<Button>("Stop").IsEnabled = false; Say("Headline", "Desfazendo"); Refresh(); } else { Show("RunPanel", false); Show("IdlePanel", true); if (training != null) { training = null; Nav("Treinar"); return; } Refresh(); Move.Enter(El<FrameworkElement>("IdlePanel"), -20, 0); } });
             Click("OpenGame", () => { El<Button>("OpenGame").IsEnabled = false; Text("Sub", "A Steam está abrindo o CS2."); if (!preview) Task.Run(() => Game.Launch("")); });
             Click("Bench", () => { if (engine.Active) { engine.Cancel = true; El<Button>("Bench").IsEnabled = false; } else Bench(); });
             Click("Undo", () => Work("Desfazendo", () => { engine.LoadJournal(); engine.Restore(); })); Click("Shaders", () => Work("Limpando shaders", engine.ClearShaders));
             Click("Copy", () => { try { Clipboard.SetText(El<TextBlock>("LogText").Text); El<Button>("Copy").Content = "Copiado"; } catch { } });
             Click("WinMin", () => w.WindowState = WindowState.Minimized); Click("WinMax", () => w.WindowState = w.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized); Click("WinClose", w.Close);
             // Maximizada, a janela sem borda passa 7 px da tela
-            w.StateChanged += delegate { El<Grid>("Root").Margin = new Thickness(w.WindowState == WindowState.Maximized ? 7 : 0); Hush(Game.Find() != null); if (w.WindowState != WindowState.Minimized) Tick(); };
+            w.StateChanged += delegate { El<Grid>("Root").Margin = new Thickness(w.WindowState == WindowState.Maximized ? 7 : 0); Hush(gameOpen()); if (w.WindowState != WindowState.Minimized) Tick(); };
             El<Grid>("Root").SizeChanged += (s, e) => Fit(e.NewSize);
             WirePanels(); WireMotion();
         }
@@ -181,12 +184,13 @@ namespace Rage
         static void Nav(string id) { if (id == "Otim" || id == "Pacote") Pick(id == "Otim" ? "TabGame" : "TabWin"); Pick("Nav" + (id == "Pacote" ? "Otim" : id)); }
         static void Go(string id)
         {
+            if (id == "Pacote") more.Add("Otim");
             string from = page; page = id; bool tab = (id == "Otim" || id == "Pacote") && (from == "Otim" || from == "Pacote") && from != id;
-            Show("PageJogar", id == "Jogar"); Show("PageOtim", id == "Otim" || id == "Pacote"); Show("PageMedir", id == "Medir"); Show("PageRaio", id == "Raio"); Show("PaneGame", id == "Otim"); Show("PanePack", id == "Pacote");
+            Show("PageJogar", id == "Jogar"); Show("PageTreinar", id == "Treinar"); Show("PageOtim", id == "Otim" || id == "Pacote"); Show("PageMedir", id == "Medir"); Show("PageRaio", id == "Raio"); OtimPane();
             if (from != id)
             {
                 double side = Array.IndexOf(Pages, id) > Array.IndexOf(Pages, from) ? 32 : -32; // vem do lado para onde o marcador andou
-                Move.Enter(El<FrameworkElement>(tab ? (id == "Otim" ? "PaneGame" : "PanePack") : id == "Pacote" ? "PageOtim" : "Page" + id), side, 0);
+                Move.Enter(El<FrameworkElement>(tab ? (id == "Pacote" ? "PanePack" : more.Contains("Otim") ? "PaneGame" : "PaneSimple") : id == "Pacote" ? "PageOtim" : "Page" + id), side, 0);
                 var stage = El<Grid>("Stage"); stage.Visibility = Visibility.Visible; stage.Opacity = 1;
                 if (id == "Jogar") Move.Play(stage, UIElement.OpacityProperty, 0, 1, Move.Slow, Move.Out);
                 else if (from == "Jogar") Move.Play(stage, UIElement.OpacityProperty, 1, 0, Move.Fast, Move.Out, 0, () => { if (page != "Jogar") stage.Visibility = Visibility.Collapsed; }); else stage.Visibility = Visibility.Collapsed;
@@ -201,9 +205,9 @@ namespace Rage
         // ------------------------------------------------------------ Jogar
         static void Play()
         {
-            Save(); var o = Read();
+            Save(); var o = Read(); if (training != null) { o.Plan = training; o.Server = training.Kind == "servidor" ? Game.Connect(training.Map) ?? "" : ""; }
             BeginSteps(o); busy = true; engine.Active = true; playing = DateTime.MinValue;
-            Say("Headline", "Preparando"); Text("Sub", o.Faceit ? "Falta pouco para abrir o jogo." : "O CS2 abre sozinho em seguida.");
+            Say("Headline", "Preparando"); Text("Sub", training != null ? "O CS2 abre sozinho em " + training.Name + "." : o.Faceit ? "Falta pouco para abrir o jogo." : "O CS2 abre sozinho em seguida.");
             Refresh(); if (preview) { DemoPlay(o); return; }
             Task.Run(() => engine.Run(o)).ContinueWith(t => Ui(EndPlay));
         }
@@ -226,26 +230,26 @@ namespace Rage
             Paint(id, state, detail);
             if (id == "Launch")
             {
-                bool wait = state == "run" && current < 0 && Is("Faceit");
+                bool wait = state == "run" && current < 0 && Is("Faceit") && training == null;
                 Show("OpenGame", wait); El<Button>("OpenGame").IsEnabled = true;
                 if (wait) { Say("Headline", "Agora abra o CS2"); Text("Sub", "Tudo pronto. Entre na partida pelo FACEIT ou abra o jogo aqui, com o anti-cheat já ligado."); }
             }
-            if (id == "Launch" && state == "ok" && current < 0) { playing = DateTime.Now; Text("Headline", "Em jogo"); Text("Sub", "Deixe o app aberto. Pode minimizar."); Hush(!preview); if (!preview) w.WindowState = WindowState.Minimized; }
+            if (id == "Launch" && state == "ok" && current < 0) { playing = DateTime.Now; Text("Headline", training == null ? "Em jogo" : "Treinando"); Text("Sub", "Deixe o app aberto. Pode minimizar."); Hush(!preview); if (!preview) w.WindowState = WindowState.Minimized; }
             Bars();
         }
         static void EndPlay()
         {
             bool played = playing != DateTime.MinValue; var time = DateTime.Now - playing; busy = false; playing = DateTime.MinValue;
-            bool left = !preview && engine.LoadJournal(); Hush(Game.Find() != null);
-            Show("OpenGame", false); Say("Headline", left ? "Faltou desfazer" : played ? "Partida encerrada" : "O jogo não abriu");
-            Text("Sub", left ? "Feche o CS2 e clique em Desfazer tudo, em Otimizações." : (played ? "Você jogou por " + Math.Max(1, (int)time.TotalMinutes) + " min. " : "") + (played && games.Count > 0 && DateTime.Parse(games[0].When) > DateTime.Now.AddMinutes(-1) ? Math.Round(games[0].Avg) + " FPS de média, " + games[0].Big + " engasgos grandes. " : "") + "Seu PC voltou ao que era.");
-            var b = El<Button>("Stop"); b.IsEnabled = true; b.Content = "Voltar"; Refresh();
+            bool left = !preview && engine.LoadJournal(); Hush(gameOpen());
+            Show("OpenGame", false); bool train = training != null; if (train) TrainEnd(played); Say("Headline", left ? "Faltou desfazer" : played ? train ? "Treino encerrado" : "Partida encerrada" : "O jogo não abriu");
+            Text("Sub", left ? "Feche o CS2 e clique em Desfazer tudo, em Otimizações." : (played ? (train ? "Você treinou por " : "Você jogou por ") + Math.Max(1, (int)time.TotalMinutes) + " min. " : "") + (played && !train && games.Count > 0 && DateTime.Parse(games[0].When) > DateTime.Now.AddMinutes(-1) ? Math.Round(games[0].Avg) + " FPS de média, " + games[0].Big + " engasgos grandes. " : "") + "Seu PC voltou ao que era.");
+            var b = El<Button>("Stop"); b.IsEnabled = true; b.Content = train ? "Voltar ao treino" : "Voltar"; Refresh();
         }
 
         // ------------------------------------------------------------ Otimizacoes
         static void Peek()
         {
-            Task.Run(() => { foreach (var m in Modules) { string id = m[0]; var p = Engine.Peek(id); Ui(() => { Text(id + "Now", p[0]); Text(id + "Then", p[1] + (id == "Affinity" && soft && p[1].Contains("exclusivos") ? ", flexível" : "")); }); } });
+            Task.Run(() => { foreach (var m in Modules) { string id = m[0]; var p = Engine.Peek(id); Ui(() => { if (id == "Nvidia" && nvidia == (p[1] == "Não se aplica")) { nvidia = !nvidia; Refresh(); } Text(id + "Now", p[0]); Text(id + "Then", p[1] + (id == "Affinity" && soft && p[1].Contains("exclusivos") ? ", flexível" : id == "Power" && flat ? ", CPU sem turbo" : id == "Power" && cap ? ", CPU até 3 GHz" : "")); }); } });
         }
         static bool On(string id) { return El<CheckBox>(id).IsChecked == true; }
         static void Work(string status, Action a)
@@ -316,7 +320,7 @@ namespace Rage
         {
             var m = Total(runs);
             if (runs.All(r => r != null)) { m.When = DateTime.Now.ToString("s"); m.Runs = runs.Length; if (used != null) used.Server = ""; m.O = used; history.Insert(0, m); if (history.Count > 20) history.RemoveAt(20); }
-            runs = null; used = null; current = -1; warming = false; busy = false; Save(); Hush(Game.Find() != null); Refresh();
+            runs = null; used = null; current = -1; warming = false; busy = false; Save(); Hush(gameOpen()); Refresh();
         }
         /// again: so os finalistas da medicao anterior
         static void EachBench(bool again)
@@ -333,25 +337,7 @@ namespace Rage
         static readonly string[] Keys = { "Each", "EachWindows" };
         static bool Trying() { return Is("Each") || Is("Win"); }
         static List<string> fresh = new List<string>(); // ja medidos nesta rodada
-        /// Desliga o que nao ajudou e fica com o melhor jeito de prender os nucleos.
-        static void UseBest()
-        {
-            if (report == null || busy) return;
-            foreach (string id in new[] { "Nvidia", "Power", "Background", "Calm", "Dvr", "Services", "Fso" }) { var v = report.Items.FirstOrDefault(i => i.Id == id); if (v != null) El<CheckBox>(id).IsChecked = v.Result == "ajuda"; }
-            if (report.Items.Any(i => i.Id.StartsWith("Affinity") || i.Id.StartsWith("Soft")))
-            {
-                var best = Engine.BestPin(report); El<CheckBox>("Affinity").IsChecked = best != null;
-                if (best != null) { soft = best.Id.StartsWith("Soft"); threads = best.Id.EndsWith("T"); }
-            }
-            Func<string, Engine.Verdict> helped = id => report.Items.FirstOrDefault(i => i.Id == id && i.Result == "ajuda"); bool screen = set == 1 && (helped("Full") ?? helped("Fso")) != null;
-            if (screen)
-            {
-                if (Is("TelaManter") && report.Items.Any(i => i.Id == "Full")) Pick("TelaCheia");
-                var f = helped("Full"); var x = helped("Fso"); if (f != null && x != null && x.Avg < f.Avg + report.Margin) El<CheckBox>("Fso").IsChecked = false; // a tela cheia sozinha ja da o ganho
-            }
-            Save(); Refresh(); Nav(screen ? "Jogar" : "Otim"); // a tela e escolhida em Jogar
-        }
-        static int Finalists() { return Engine.Finalists(set == 0 ? Engine.Trials(true, true, true, true) : Engine.TrialsWindows(!report.Items.Any(i => i.Id == "Full"), true, true, true), report).Count; }
+        static int Finalists() { return Engine.Finalists(set == 0 ? Engine.Trials(true, true, true, true, true) : Engine.TrialsWindows(!report.Items.Any(i => i.Id == "Full"), true, true, true), report).Count; }
         static string Signed(double d) { return Math.Abs(d) < 0.05 ? "0%" : d.ToString("+0.0;-0.0", Br) + "%"; }
         static Measure Total(Score[] r)
         {
@@ -378,11 +364,11 @@ namespace Rage
         static string ticked = "";
         static void Tick()
         {
-            bool open = Game.Find() != null; Hush(open || playing != DateTime.MinValue);
+            bool open = gameOpen(); Hush(open || playing != DateTime.MinValue);
             Text("GameState", open ? "CS2 aberto" : "CS2 fechado"); El<Rectangle>("Dot").Fill = Br_(open ? "Gain" : "S500");
             if (playing != DateTime.MinValue && !engine.Cancel) { int min = (int)(DateTime.Now - playing).TotalMinutes; Text("Sub", (min > 0 ? "Há " + min + " min. " : "") + "Deixe o app aberto. Pode minimizar."); Bars(); }
-            if (busy || w.WindowState == WindowState.Minimized) return; // minimizada, so olha se o CS2 abriu
-            string now = open + "|" + Game.BenchReady() + "|" + Deep.Stage(pack, Deep.Boot()); if (now == ticked) return; // so redesenha se algo mudou la fora
+            LiveTick(); if (busy || w.WindowState == WindowState.Minimized) return; // minimizada, so olha se o CS2 abriu
+            string now = open + "|" + Game.BenchReady() + "|" + Deep.Stage(pack, Deep.Boot()) + (page == "Treinar" ? "|" + string.Join(",", book.Maps.Where(m => has(m.Id)).Select(m => m.Id)) : ""); if (now == ticked) return; // so redesenha se algo mudou la fora
             ticked = now; Refresh();
         }
         static string Friendly(string s) { foreach (var m in Modules) s = s.Replace(m[0] + ":", m[1] + ":"); return s.Replace("Launch:", "CS2:").Replace("Video:", "Imagem do CS2:"); }
@@ -392,7 +378,7 @@ namespace Rage
         {
             var o = new Options { Preset = Presets.First(p => Is(p[0]))[0], Faceit = Is("Faceit") };
             foreach (var m in Modules) typeof(Options).GetField(m[0]).SetValue(o, On(m[0]));
-            o.Soft = soft; o.Threads = threads && o.Affinity; o.Screen = Screens.First(x => Is(x[0]))[1]; o.Vibrance = int.Parse(Colors.First(x => Is(x[0]))[1]);
+            o.Cap = cap && o.Power; o.Flat = flat && o.Power; o.Soft = soft; o.Threads = threads && o.Affinity; o.Screen = Screens.First(x => Is(x[0]))[1]; o.Vibrance = int.Parse(Colors.First(x => Is(x[0]))[1]);
             o.Server = Is("Ip") ? Game.Connect(El<TextBox>("Address").Text) ?? "" : ""; o.Meter = On("Meter");
             return o;
         }
@@ -406,7 +392,7 @@ namespace Rage
             Pick(Presets.Any(p => p[0] == o.Preset) ? o.Preset : "manter");
             foreach (var m in Modules) El<CheckBox>(m[0]).IsChecked = (bool)typeof(Options).GetField(m[0]).GetValue(o);
             Pick(o.Faceit ? "Faceit" : "Steam");
-            soft = o.Soft; threads = Get("Threads", "1") != "0"; for (int i = 0; i < 2; i++) reports[i] = Get<Engine.Report>(Keys[i], null);
+            cap = o.Cap; flat = o.Flat; soft = o.Soft; threads = Get("Threads", "1") != "0"; for (int i = 0; i < 2; i++) reports[i] = Get<Engine.Report>(Keys[i], null);
             Pick((Screens.FirstOrDefault(x => x[1] == o.Screen) ?? Screens[0])[0]); Pick((Colors.FirstOrDefault(x => x[1] == o.Vibrance.ToString()) ?? Colors[0])[0]);
             El<CheckBox>("Meter").IsChecked = o.Meter; El<TextBox>("Address").Text = Get("Address", ""); games = Get("Games", new List<GameMatch>());
             history = Get<List<Measure>>("History", null);

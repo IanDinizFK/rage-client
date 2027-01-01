@@ -20,7 +20,7 @@ namespace Rage
         static void WirePanels()
         {
             Click("ToAtiv", () => OpenSide("Log")); Click("ToExport", () => { ExportStage("ask"); OpenSide("Export"); }); Click("SideClose", CloseOver);
-            Click("AskNo", CloseOver); Click("AskYes", () => { var a = yes; CloseOver(); if (a != null) a(); });
+            Click("BestNo", CloseOver); Click("BestYes", ApplyBest); Click("AskNo", CloseOver); Click("AskYes", () => { var a = yes; CloseOver(); if (a != null) a(); });
             Click("ExportBuild", ExportBuild); Click("ExportBack", () => ExportStage("ask")); Click("ExportSave", ExportSave);
             Click("ExportShow", () => { try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + saved + "\""); } catch (Exception e) { Text("ExportError", e.Message); } });
             El<FrameworkElement>("Shade").MouseLeftButtonDown += delegate { CloseOver(); };
@@ -29,7 +29,7 @@ namespace Rage
         }
         static void OpenOver(string what)
         {
-            closing = false; before = Keyboard.FocusedElement; Show("Ask", what == "Ask"); Show("Side", what != "Ask"); Show("Over", true);
+            closing = false; before = Keyboard.FocusedElement; Show("Ask", what == "Ask"); Show("Best", what == "Best"); Show("Side", what != "Ask" && what != "Best"); Show("Over", true);
             KeyboardNavigation.SetTabNavigation(El<Grid>("Shell"), KeyboardNavigationMode.None); Move.Play(El<FrameworkElement>("Shade"), UIElement.OpacityProperty, 0, 1, Move.Base, Move.Out);
         }
         static void OpenSide(string what)
@@ -49,7 +49,7 @@ namespace Rage
             if (closing || !Seen("Over")) return; closing = true; yes = null; var side = El<Border>("Side"); KeyboardNavigation.SetTabNavigation(El<Grid>("Shell"), KeyboardNavigationMode.Continue);
             Action end = () => { if (!closing) return; closing = false; Show("Over", false); if (before != null) before.Focus(); before = null; };
             if (Seen("Side")) { var t = new TranslateTransform(Move.On ? side.Width : 0, 0); side.RenderTransform = t; Move.Play(t, TranslateTransform.XProperty, 0, side.Width, Move.Base, Move.Out); }
-            else Move.Play(El<FrameworkElement>("Ask"), UIElement.OpacityProperty, 1, 0, Move.Base, Move.Out);
+            else Move.Play(El<FrameworkElement>(Seen("Best") ? "Best" : "Ask"), UIElement.OpacityProperty, 1, 0, Move.Base, Move.Out);
             Move.Play(El<FrameworkElement>("Shade"), UIElement.OpacityProperty, 1, 0, Move.Base, Move.Out, 0, end);
         }
 

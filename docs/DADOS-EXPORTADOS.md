@@ -17,10 +17,10 @@ Ele serve para comparar PCs diferentes e descobrir por que um ajuste ajuda em um
 | `pc.energia` | Plano de energia. Se o nome não for um dos conhecidos, vai "Outro plano" |
 | `raioX`, `monitores` | Itens do Raio-X que mexem com FPS, resolução e Hz dos monitores |
 | `ajustesDoWindows` | Como está cada ajuste que o app sabe mudar |
-| `driverNvidia` | Quantos ajustes do driver já estão iguais aos do app e quais estão diferentes |
+| `driverNvidia` | Quantos ajustes do driver já estão iguais aos do app e quais estão diferentes. Sem placa NVIDIA, só diz isso |
 | `cs2` | Versão do jogo, tipo de disco, limite de FPS, opções de vídeo e opções de inicialização conhecidas |
 | `opcoesDoApp` | O que estava ligado no app na hora de exportar |
-| `medicoes`, `umaPorUma`, `telaEWindows` | FPS médio, 1% pior, margem, resultado e, na rápida e na precisa, quais otimizações estavam ligadas |
+| `medicoes`, `umaPorUma`, `telaEWindows` | FPS médio, 1% pior, margem, resultado e, em Comparar e na Comparação precisa, quais otimizações estavam ligadas |
 | `partidas` | Minutos, FPS, 1% pior, engasgos e o suspeito |
 | `pacoteWindows` | Quais ajustes do pacote foram ligados e as medições de antes e depois |
 

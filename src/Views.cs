@@ -52,9 +52,9 @@ namespace Rage
         // ------------------------------------------------------------ Otimizacoes
         static void BuildRows()
         {
-            var a = new StackPanel(); var b = new StackPanel(); a.Children.Add(Head("Recomendadas", "Já vêm ligadas.")); b.Children.Add(Head("Ligue só se ajudou neste PC", "Medir FPS, em Tela e Windows, testa cada uma."));
+            var a = new StackPanel(); var b = new StackPanel(); a.Children.Add(Head("Recomendadas", "Já vêm ligadas. Achar o melhor, em Medir FPS, testa quase todas.")); b.Children.Add(Head("Ligue só se ajudou neste PC", "Tela e Windows, em Medir FPS, Avançado, testa cada uma."));
             for (int i = 0; i < Modules.Length; i++) (i < Proven ? a : b).Children.Add(Tile(Modules[i][0], Modules[i][1], Modules[i][2], true, null));
-            var tools = El<StackPanel>("Tools"); ((Panel)tools.Parent).Children.Remove(tools); b.Children.Add(tools); El<Panel>("Rows").Children.Add(a); El<Panel>("Rows").Children.Add(b);
+            advancedBox = b; El<Panel>("Rows").Children.Add(a); El<Panel>("Rows").Children.Add(b);
         }
         static void BuildPack()
         {
@@ -105,9 +105,9 @@ namespace Rage
         static string bar = "Play";
         static void Bars()
         {
-            bool playing_ = Seen("RunPanel"), session = playing_ && busy, measuring = runs != null || trying != null;
-            string to = packRun != null ? "Pack" : measuring ? "Medir" : session ? "Play" : page == "Pacote" ? "Pack" : page == "Medir" ? "Medir" : page == "Raio" ? "Raio" : "Play";
-            foreach (string b in new[] { "Play", "Pack", "Medir", "Raio" }) Show("Bar" + b, b == to); if (to != bar) { bar = to; Move.Enter(El<FrameworkElement>("Bar" + to), 0, 10); }
+            bool playing_ = Seen("RunPanel"), session = playing_ && busy, measuring = runs != null || trying != null, best = page == "Medir" && Shown() && !playing_ && !Pending() && !Engine.Half(report); // ja usa o melhor: o proximo passo e jogar
+            string to = packRun != null ? "Pack" : measuring ? "Medir" : session ? "Play" : page == "Pacote" ? "Pack" : page == "Treinar" ? "Train" : page == "Medir" && !best ? "Medir" : page == "Raio" ? "Raio" : "Play";
+            foreach (string b in new[] { "Play", "Train", "Pack", "Medir", "Raio" }) Show("Bar" + b, b == to); if (to != bar) { bar = to; Move.Enter(El<FrameworkElement>("Bar" + to), 0, 10); }
             Show("Go", !playing_); Show("Stop", playing_); Show("ToOtim", !playing_ && page == "Jogar");
             if (playing_)
             {
@@ -119,14 +119,18 @@ namespace Rage
             Magazine("Clip", Modules.Select(m => new[] { m[1], On(m[0]) && !(faceit && m[0] == "Affinity") ? "on" : "off" }).ToList());
             if (work != "") { Text("Summary", work); Text("SummaryHint", "Leva alguns segundos."); return; }
             Text("Summary", on == 0 ? "Nenhuma otimização ligada" : on == 1 ? "1 otimização ligada" : on + " otimizações ligadas");
-            Text("SummaryHint", page == "Jogar" ? "Entram com o jogo e saem com ele." : "O clique em Jogar aplica o que está ligado.");
+            if (best) Text("Summary", set == 0 ? "Usando o melhor para este PC" : "Usando o que o teste mostrou");
+            Text("SummaryHint", best ? "O resultado do teste já está valendo. Agora é só jogar." : page == "Jogar" ? "Entram com o jogo e saem com ele." : "O clique em Jogar aplica o que está ligado.");
         }
 
         // ------------------------------------------------------------ Estado da tela
+        /// Ha um resultado de teste na tela, e nenhum teste rodando.
+        static bool Shown() { return Trying() && report != null && trying == null; }
+        static bool Pending() { return PlanNow().Any(c => c.Changes); }
         static void Refresh()
         {
-            bool open = Game.Find() != null, idle = Seen("IdlePanel"); Hush(open || playing != DateTime.MinValue);
-            foreach (var n in Presets.Select(p => p[0]).Concat(Modules.Select(m => m[0])).Concat(new[] { "Steam", "Faceit", "Ip", "Address", "Undo", "Shaders", "Point", "Go", "Quick", "Full", "Each", "Win", "Games", "ToExport" }).Concat(Screens.Concat(Colors).Select(x => x[0]))) El<Control>(n).IsEnabled = !busy;
+            bool open = gameOpen(), idle = Seen("IdlePanel"); Hush(open || playing != DateTime.MinValue);
+            foreach (var n in Presets.Select(p => p[0]).Concat(Modules.Select(m => m[0])).Concat(new[] { "Steam", "Faceit", "Ip", "Address", "Undo", "Shaders", "Point", "Go", "Quick", "Full", "Each", "Win", "Games", "ToExport", "MoreMedir" }).Concat(Screens.Concat(Colors).Select(x => x[0]))) El<Control>(n).IsEnabled = !busy;
             if (idle)
             {
                 Say("Headline", open ? "O CS2 já está aberto" : "Pronto para jogar");
@@ -134,15 +138,19 @@ namespace Rage
                 El<Button>("Go").Content = open ? "Otimizar agora" : Is("Faceit") ? "Preparar" : "Jogar";
             }
             Text("VideoHint", Presets.First(p => Is(p[0]))[1]); Text("TelaHint", Screens.First(x => Is(x[0]))[2]); Text("CorHint", Colors.First(x => Is(x[0]))[2]);
+            bool image = more.Contains("Jogar"); Show("Image", image); Show("Ip", image || Is("Ip")); Show("CorName", nvidia || !Is("CorManter")); Show("CorBox", nvidia || !Is("CorManter")); El<Button>("MoreJogar").Content = image ? "Fechar" : "Mudar imagem ou servidor";
+            var look = new List<string>(); if (!Is("manter")) look.Add((string)El<RadioButton>(Presets.First(p => Is(p[0]))[0]).Content); if (!Is("TelaManter")) look.Add(((string)El<RadioButton>(Screens.First(x => Is(x[0]))[0]).Content).ToLower()); if (!Is("CorManter")) look.Add("vibrance " + Colors.First(x => Is(x[0]))[1] + "%");
+            string how = look.Count == 0 ? "Como está no seu CS2" : string.Join(", ", look); Text("ImageNow", char.ToUpper(how[0]) + how.Substring(1)); BestCard("BestJogar");
             bool ip = Is("Ip"), faceit = Is("Faceit"), known = !ip || open || Game.Connect(El<TextBox>("Address").Text) != null; Show("Address", ip); if (!known) El<Button>("Go").IsEnabled = false;
             Text("OpenHint", faceit ? "O app prepara o PC e espera você abrir o CS2 pelo FACEIT. Não mexe no processo do jogo." : ip ? (!known ? "Cole o endereço, com a senha se tiver: connect 1.2.3.4:27015; password abc" : open ? "O CS2 já está aberto. Feche para entrar direto no servidor." : "O CS2 abre e entra direto nesse servidor.") : "O app abre o CS2 com as suas opções da Steam.");
             foreach (var m in Modules) tiles[m[0]].Background = Br_(On(m[0]) ? "S850" : "S900");
             var last = history.FirstOrDefault(); bool scored = last != null && last.Off > 0 && last.On > 0;
             Text("HudOff", scored ? Move.Format(last.Off) : "–"); Text("HudOn", scored ? Move.Format(last.On) : "–"); El<TextBlock>("HudOn").Foreground = Br_(scored ? "C4" : "S400");
-            Text("LastScore", last == null ? "Este PC ainda não foi medido" : Math.Abs(Gain(last)) < 3 ? "Empate com e sem otimização" : Percent(Gain(last)) + " com otimização");
-            El<Button>("ToMedir").Content = last == null ? "Medir agora" : "Ver medições";
-            Bars(); if (page == "Pacote" || packRun != null) PackView(open); else if (page == "Otim") { Text("OtimTitle", "Otimizações"); Text("OtimSub", "Só valem com o jogo aberto. Ao fechar o CS2, cada uma volta ao valor de agora."); }
-            BenchView(open, last);
+            Text("LastScore", last == null ? reports[0] == null ? "Este PC ainda não foi medido" : "Falta comparar com e sem" : Math.Abs(Gain(last)) < 3 ? "Empate com e sem otimização" : Percent(Gain(last)) + " com otimização");
+            El<Button>("ToMedir").Content = last == null ? "Comparar" : "Ver medições"; Show("ToMedir", last != null || reports[0] != null); // sem teste, o caminho e o aviso ao lado
+            Bars(); if (page == "Pacote" || packRun != null) PackView(open); else if (page == "Otim") { Text("OtimTitle", "Otimizações"); Text("OtimSub", "Só valem com o jogo aberto. Ao fechar o CS2, cada uma volta ao valor de agora."); if (!more.Contains("Otim")) OnView(); }
+            if (page == "Otim" || page == "Pacote") OtimPane();
+            BenchView(open, last); if (page == "Treinar") TrainView(open);
         }
 
         // ------------------------------------------------------------ Pacote Windows
@@ -221,17 +229,21 @@ namespace Rage
                 Ink(side, "AvgOff", "NameOff", "LowOff", "AvgOn", "NameOn", "LowOn", "Delta", "DeltaHint");
                 if (m.Off <= 0) El<TextBlock>("AvgOff").Foreground = Br_("S600"); if (m.On <= 0) El<TextBlock>("AvgOn").Foreground = Br_("S600");
             });
-            Show("Versus", !each && !live); Show("EachPanel", each); Show("GamesPanel", live); Show("HistoryPanel", !each && !live); Show("Bench", !live); Show("MeterBox", live);
+            bool all = more.Contains("Medir"); Show("Full", all || Is("Full")); Show("Win", all || Is("Win")); El<Button>("MoreMedir").Content = all ? "Fechar avançado" : "Avançado"; Show("ToExport", all || last != null || reports.Any(r => r != null));
+            Text("MedirSub", live ? "O FPS das suas partidas, medido enquanto você joga pelo app." : Is("Win") ? "O modo de tela e os ajustes do Windows que outros otimizadores usam." : Shown() ? "O que cada otimização fez neste PC, testada sozinha." : each ? "Comece por aqui. O app testa cada otimização sozinha e mostra o que vale ligar neste PC." : Is("Full") ? "A mesma comparação, com o dobro de corridas e alternando a ordem." : "O PC sem nada contra o que está ligado agora.");
+            Show("Versus", !each && !live); Show("EachPanel", each); Show("GamesPanel", live); Show("HistoryPanel", !each && !live); Show("MeterBox", live);
             Text("Delta", warming ? "Aquecendo" : running ? (current + 1) + " de " + runs.Length : both ? Percent(d) : "Sem dados"); El<TextBlock>("Delta").FontSize = warming || !running && !both ? 32 : 54;
             Text("DeltaHint", warming ? "não conta no resultado" : running ? (Engine.Order(runs.Length)[current] ? "agora com otimização" : "agora sem otimização") : !both ? "Meça uma vez" : Math.Abs(d) < 3 ? "variação normal" : d > 0 ? "de FPS médio" : "piorou neste PC");
-            bool ready = Game.BenchReady() || preview, full = Is("Full");
+            bool ready = Game.BenchReady() || preview, full = Is("Full"), use = Shown() && Pending(), half = Shown() && Engine.Half(report);
             string line = eachRun ? "Corrida " + Math.Min(done + 1, Math.Max(total, 1)) + " de " + Math.Max(total, 1) : running ? (warming ? "Aquecendo" : "Corrida " + (current + 1) + " de " + runs.Length) : !ready ? "Falta o mapa de teste" : each ? "Uns " + (set == 0 ? 40 : (int)Math.Ceiling(winRuns * 2.5 / 5) * 5) + " minutos, " + (set == 0 ? 16 : winRuns) + " corridas" : "Uns " + (full ? 13 : 5) + " minutos, " + (full ? 4 : 2) + " corridas";
             string hint = eachRun ? trying + ". O CS2 abre e fecha sozinho, não mexa no PC." : running ? "O CS2 abre e fecha sozinho. Não troque de janela." : !ready ? (mapAsked ? "Clique em Inscrever-se na página que abriu na Steam, espere baixar e volte aqui." : "É grátis, na Oficina da Steam.") : open ? "Feche o CS2 para medir." :
-                each ? "Uma otimização de cada vez, contra o PC sem nenhuma. Bom para deixar rodando enquanto você não usa o PC." : "O mesmo mapa com e sem otimização" + (full ? ". Alterna a ordem, para um resultado mais justo." : ".");
-            if (rivals != "" && !live && !running && !eachRun) hint += " Feche antes: " + rivals + " pode mudar o resultado.";
+                each ? "Basta uma vez. O CS2 abre e fecha sozinho: deixe rodando quando não for usar o PC." : "O CS2 abre e fecha sozinho. Não mexa no PC enquanto isso.";
+            if (use) { line = half ? "O teste parou no meio, " + report.Items.Count + " de " + report.Of : "O resultado ainda não está valendo"; hint = Brief(PlanNow()) + " Você vê a lista antes."; }
+            else if (half) { line = "O teste parou no meio, " + report.Items.Count + " de " + report.Of; hint = (open ? "Feche o CS2 para medir. " : "") + "O que foi medido já está valendo. Testar de novo mede tudo, do começo."; }
+            if (rivals != "" && !live && !running && !eachRun && !use) hint += " Feche antes: " + rivals + " pode mudar o resultado.";
             if (live) { line = "Partidas de verdade"; hint = "Contadas pelo próprio Windows enquanto você joga pelo app."; }
             Tell("BenchLine", line); Text("BenchHint", hint);
-            var b = El<Button>("Bench"); bool any = running || eachRun; b.Content = any ? "Parar" : ready ? "Começar" : "Instalar mapa"; b.IsEnabled = any ? !engine.Cancel : !busy && (!open || !ready);
+            var b = El<Button>("Bench"); bool any = running || eachRun; b.Content = any ? "Parar" : !ready ? "Instalar mapa" : each && report != null ? "Testar de novo" : "Começar"; Show("Bench", !live && !use); Show("UseBest", use); El<Button>("UseBest").IsEnabled = !busy; b.IsEnabled = any ? !engine.Cancel : !busy && (!open || !ready);
             bool shells = running || eachRun && total <= 24 && total > 0; Show("BenchClipBox", shells);
             if (running) Magazine("BenchClip", runs.Select((s, i) => new[] { "Corrida " + (i + 1), s != null ? "ok" : i == current && !warming ? "run" : "wait" }).ToList());
             else if (shells) Magazine("BenchClip", Enumerable.Range(0, total).Select(i => new[] { "Corrida " + (i + 1), i < done ? "ok" : i == done ? "run" : "wait" }).ToList());
@@ -283,8 +295,8 @@ namespace Rage
         static HashSet<string> grown = new HashSet<string>();
         static void EachView(bool open)
         {
-            var names = trials != null ? trials.Select(t => new[] { t.Id, t.Name }).ToList() : report != null ? report.Items.Select(v => new[] { v.Id, v.Name }).ToList() : new List<string[]>();
-            string sig = set + "|" + trying + "|" + string.Join(",", names.Select(n => n[0])) + "|" + string.Join(",", fresh) + "|" + (report == null ? "" : report.When + report.Base);
+            var names = trials != null ? trials.Select(t => new[] { t.Id, t.Name }).ToList() : report != null ? (more.Contains("Medir") ? report.Items : Engine.Short(report)).Select(v => new[] { v.Id, v.Name }).ToList() : new List<string[]>();
+            string sig = set + "|" + more.Contains("Medir") + "|" + trying + "|" + string.Join(",", names.Select(n => n[0])) + "|" + string.Join(",", fresh) + "|" + (report == null ? "" : report.When + report.Base);
             if (Changed("EachRows", sig) && names.Count > 0)
             {
                 var box = El<StackPanel>("EachRows"); double band = report == null ? 1.5 : report.Margin, max = Math.Max(band * 2.5, report == null ? 5 : report.Items.Select(i => Math.Abs(i.Avg)).DefaultIfEmpty(5).Max() * 1.1); int late = 0;
@@ -295,17 +307,17 @@ namespace Rage
                     if (v == null) { box.Children.Add(Row(EachWide, 44, Cell(n[1], now ? "Bone" : "S400", 14, true), null, null, null, Cell(now ? "Medindo" : trials != null ? "Na fila" : "", now ? "Ember" : "S400", 14, true, true))); continue; }
                     string color = v.Result == "ajuda" ? "Gain" : v.Result == "piora" ? "Blood" : v.Result == "misto" ? "Ember" : "S400";
                     var g = new Gauge { Value = v.Avg, Margin_ = band, Max = max, Fill = Br_(color == "Ember" ? (v.Avg < 0 ? "Blood" : "Gain") : color), Band = Br_("S800"), Zero = Br_("S500"), Margin = new Thickness(8, 0, 8, 0), ToolTip = n[1] + ": " + Signed(v.Avg) + " de FPS médio. Variação normal: " + band.ToString("0.0", Br) + "%" };
-                    var r = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right }; var i_ = Icon(v.Result == "ajuda" ? "ok" : v.Result == "piora" ? "fail" : v.Result == "misto" ? "warn" : "skip", color); i_.Margin = new Thickness(0, 0, 7, 0); r.Children.Add(i_);
-                    r.Children.Add(Line(v.Result == "ajuda" ? "Ajuda" : v.Result == "piora" ? "Piora" : v.Result == "misto" ? "Ajuda e piora" : "Sem diferença", 14, v.Result == "igual" ? "S400" : "Bone", true));
+                    var r = Badge(v.Result, v.Result == "ajuda" ? "Ajuda" : v.Result == "piora" ? "Piora" : v.Result == "misto" ? "Ajuda e piora" : "Sem diferença");
                     box.Children.Add(Row(EachWide, 44, Cell(n[1], "Bone", 14, true), g, Cell(Signed(v.Avg), "Bone", 14, true, true), Cell(Signed(v.Low), "S400", 14, false, true), r));
                     if (grown.Add(set + v.Id + report.When) && trials != null) g.Grow(late++ * 40);
                 }
             }
-            if (names.Count == 0) { if (El<StackPanel>("EachRows").Children.Count == 0) El<StackPanel>("EachRows").Children.Add(Empty("Nada testado ainda", set == 0 ? "Testa cada otimização sozinha contra o PC sem nenhuma, e mostra o que ajuda, o que não muda nada e o que piora neste PC." : "Testa o modo de tela e os ajustes do Windows que outros otimizadores usam, um de cada vez. Tudo volta ao normal entre as corridas.")); Text("EachNote", ""); Show("EachButtons", false); return; }
+            if (names.Count == 0) { if (El<StackPanel>("EachRows").Children.Count == 0) El<StackPanel>("EachRows").Children.Add(Empty("Nada testado ainda", set == 0 ? "No fim, aparece aqui o que ajuda, o que não muda nada e o que piora neste PC. Aí é só clicar em Usar o melhor: você vê a lista antes de mudar." : "Cada ajuste roda sozinho, e tudo volta ao normal entre as corridas. No fim, você vê o que valeu neste PC.")); Text("EachNote", ""); Show("EachButtons", false); return; }
             DateTime when; string date = report != null && DateTime.TryParse(report.When, out when) ? when.ToString("d 'de' MMMM, HH:mm", Br) + ". " : "";
-            Text("EachNote", report == null || trials != null && fresh.Count == 0 ? "As diferenças aparecem conforme as corridas terminam." : date + "Sem nada: " + Math.Round(report.Base) + " FPS, 1% pior " + Math.Round(report.BaseLow) + ". Só conta diferença maior que a variação normal: " + report.Margin.ToString("0.0", Br) + "% no FPS médio e " + report.MarginLow.ToString("0.0", Br) + "% no 1% pior.");
-            int again = report == null || trials != null ? 0 : Finalists();
-            Show("EachButtons", trials == null && report != null); Show("Again", again > 0); El<Button>("UseBest").IsEnabled = !busy; El<Button>("Again").IsEnabled = !busy && !open;
+            Text("EachNote", report == null || trials != null && fresh.Count == 0 ? "As diferenças aparecem conforme as corridas terminam." : date + "Sem nada: " + Math.Round(report.Base) + " FPS, 1% pior " + Math.Round(report.BaseLow) + ". Só conta diferença maior que a variação normal: " + report.Margin.ToString("0.0", Br) + "% no FPS médio e " + report.MarginLow.ToString("0.0", Br) + "% no 1% pior." + (set == 1 ? StretchNote() : ""));
+            bool again_ = more.Contains("Medir"), ready = Game.BenchReady() || preview; int again = report == null || trials != null || !again_ ? 0 : Finalists(); if (!ready && mapAsked && Shown()) Text("EachNote", "Clique em Inscrever-se na página que abriu na Steam, espere baixar e volte aqui.");
+            var old = El<Button>("Retest"); old.Content = ready ? "Testar de novo" : "Instalar mapa de teste"; old.IsEnabled = !busy && (!open || !ready); bool main = !Pending() && Engine.Half(report); // com o teste pela metade, testar de novo e o botao laranja
+            Show("EachButtons", trials == null && report != null && (!main || again > 0)); Show("Retest", !main); Show("Again", again > 0); El<Button>("Again").IsEnabled = !busy && !open;
             El<Button>("Again").Content = "Confirmar os melhores, " + (again * 2 + 2) + " corridas";
         }
         static void GamesView()

@@ -13,7 +13,7 @@ try {
   [IO.File]::WriteAllBytes("$tmp\app.ico", [byte[]](0,0,1,0,1,0,64,64,0,0,1,0,32,0) + [BitConverter]::GetBytes([int]$png.Length) + [BitConverter]::GetBytes(22) + $png)
   $a = '/nologo','/target:winexe','/platform:x64','/optimize','/codepage:65001',"/out:$Out","/lib:$fw\WPF","/win32icon:$tmp\app.ico",
        '/r:PresentationFramework.dll','/r:PresentationCore.dll','/r:WindowsBase.dll','/r:System.Xaml.dll','/r:System.Web.Extensions.dll','/r:System.ServiceProcess.dll','/r:System.Management.dll',
-       "/resource:$PSScriptRoot\src\Main.xaml,Main.xaml","/resource:$res,$name.g.resources"
+       "/resource:$PSScriptRoot\src\Main.xaml,Main.xaml","/resource:$PSScriptRoot\src\training.json,training.json","/resource:$PSScriptRoot\src\nades.json,nades.json","/resource:$res,$name.g.resources"
   if (-not $Preview) { $a += "/win32manifest:$PSScriptRoot\src\app.manifest" }
   & "$fw\csc.exe" $a (Get-ChildItem "$PSScriptRoot\src\*.cs" | ForEach-Object FullName)
   if ($LASTEXITCODE -ne 0) { exit 1 }

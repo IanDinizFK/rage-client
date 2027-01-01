@@ -1,2 +1,4 @@
 # O .exe vai na release, nao no repositorio
 *.exe
+# Dados que as pessoas mandam: ficam so no PC
+rage-client-dados-*.json

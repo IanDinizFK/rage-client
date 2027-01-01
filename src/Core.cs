@@ -25,8 +25,12 @@ namespace Rage
         public int Vibrance = 0;     // 0 = como esta
         public string Server = "";   // endereco ja conferido por Game.Connect
         public bool Meter = true;    // conta os quadros da partida
+        public Train.Plan Plan;      // treino. null = partida normal
+        /// So com Power, em PC sem placa dedicada: segura a CPU para sobrar energia para o video integrado. Cap = ate 3 GHz, Flat = sem turbo.
+        public bool Cap = false, Flat = false;
         /// Tudo desligado: a base das medicoes.
         public static Options None() { return new Options { Power = false, Nvidia = false, Affinity = false, Background = false, Windows = false, Services = false, Threads = false, Soft = false, Meter = false }; }
+        public Options Copy() { return (Options)MemberwiseClone(); }
     }
 
     /// Uma medicao rapida ou precisa, com e sem otimizacao.
@@ -264,6 +268,7 @@ namespace Rage
     public static class Power
     {
         public const string Guid = "4a474552-c1e7-4552-8000-524147450001";
+        public const string Balanced = "381b4222-f694-41f0-9685-ff5bb260df2e";
         const string Ultimate = "e9a42b02-d5df-448d-aa00-03f14749eb61", High = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
 
         // Tabela recuperada de csclient-service.exe (0x5c32f0): subgrupo, definicao, AC, DC.
@@ -351,6 +356,19 @@ namespace Rage
             }
             return ok;
         }
+        const string Cpus = "54533251-82be-4824-96c1-47b60b740d00 ";
+        /// Copia do plano que o jogador usa, mudando so o teto da CPU. A segunda linha de cada um vale para os P-cores da Intel.
+        public static readonly string[] CapRows = { Cpus + "75b0ae3f-bce0-45a7-8c89-c9611c25e100 3000", Cpus + "75b0ae3f-bce0-45a7-8c89-c9611c25e101 3000" };
+        public static readonly string[] FlatRows = { Cpus + "be337238-0d82-4146-a960-4f3749d470c7 0" };
+        public static void Hold(string from, bool flat)
+        {
+            string o; Delete(); // sobra de uma sessao antiga
+            if (Run("/duplicatescheme " + new Guid(from) + " " + Guid, out o) != 0) throw new Exception("o Windows não deixou criar o plano");
+            Run("/changename " + Guid + " \"RAGE CLIENT\" \"Plano do RAGE CLIENT para vídeo integrado\"", out o);
+            int ok = 0;
+            foreach (string row in flat ? FlatRows : CapRows) if (Run("/setacvalueindex " + Guid + " " + row, out o) == 0 && Run("/setdcvalueindex " + Guid + " " + row, out o) == 0) ok++;
+            if (ok == 0) { Delete(); throw new Exception("este Windows não deixa limitar a CPU"); }
+        }
         public static void Activate(string guid)
         {
             string o; if (Run("/setactive " + new Guid(guid), out o) != 0) throw new Exception("não deu para ativar o plano " + guid);
@@ -409,6 +427,8 @@ namespace Rage
             try { Check(Fn<FFind>(0xEEE566B2)(session, "cs2.exe", out profile, app), "perfil do cs2.exe"); }
             finally { Marshal.FreeHGlobal(app); }
         }
+        /// Ha driver NVIDIA neste PC? A biblioteca so vem com ele.
+        public static bool Present() { return File.Exists(Path.Combine(Environment.SystemDirectory, "nvapi64.dll")); }
         static void Check(int r, string what) { if (r != 0) throw new Exception("NVAPI " + what + ": erro " + r); }
         static IntPtr Buffer(int size)
         {
@@ -545,13 +565,21 @@ namespace Rage
                 .Select(n => Path.Combine(d, @"730\local\cfg", n)).Where(File.Exists).ToList();
         }
         public const string BenchMap = "3240880604"; // o mesmo mapa que o cliente original usava
-        public static bool BenchReady()
+        public static bool BenchReady() { return MapReady(BenchMap); }
+        static string MapDir(string id) { string exe = Exe(); return exe == null || !Train.Valid(id) ? null : Path.GetFullPath(Path.Combine(exe, @"..\..\..\..\..\..\workshop\content\730\" + id)); }
+        /// O mapa da Oficina ja foi baixado?
+        public static bool MapReady(string id) { string d = MapDir(id); return d != null && Directory.Exists(d) && Directory.EnumerateFileSystemEntries(d).Any(); }
+        /// O jogo so abre o mapa com o nome certo, que esta no arquivo baixado. known vale se ainda existir la.
+        public static string MapFile(string id, string known)
         {
-            string exe = Exe();
-            if (exe == null) return false;
-            string d = Path.GetFullPath(Path.Combine(exe, @"..\..\..\..\..\..\workshop\content\730\" + BenchMap));
-            return Directory.Exists(d) && Directory.EnumerateFileSystemEntries(d).Any();
+            try
+            {
+                string d = MapDir(id), f = d == null || !Directory.Exists(d) ? null : Directory.GetFiles(d, "*_dir.vpk").FirstOrDefault() ?? Directory.GetFiles(d, "*.vpk").FirstOrDefault(); if (f == null) return known ?? "";
+                using (var s = File.OpenRead(f)) return Train.Choose(Train.MapsIn(s), known);
+            }
+            catch (IOException) { return known ?? ""; }
         }
+        public static string CfgDir() { return Path.GetFullPath(Path.Combine(Exe(), @"..\..\..\csgo\cfg")); }
         public static Process Find() { return Process.GetProcessesByName("cs2").FirstOrDefault(); }
 
         public static void Launch(string args)
@@ -591,6 +619,32 @@ namespace Rage
             if (screen == "cheia" || screen == "esticada") { d["setting.fullscreen"] = "1"; d["setting.coop_fullscreen"] = "0"; d["setting.nowindowborder"] = "0"; }
             if (screen == "esticada") { d["setting.defaultres"] = StretchW.ToString(); d["setting.defaultresheight"] = StretchH.ToString(); d["setting.aspectratiomode"] = "0"; }
             return d;
+        }
+        /// Quanto a opcao pesa na placa de video. So serve para comparar dois valores da mesma opcao. null = nao mexe com o peso.
+        static int? Weight(string key, string value)
+        {
+            int v; if (!int.TryParse(value, out v)) return null;
+            switch (key)
+            {
+                case "setting.videocfg_fsr_detail": return -v;          // 0 = resolucao cheia, 4 = a que mais alivia a placa
+                case "setting.videocfg_hdr_detail": return v == 3 ? 0 : 1; // 3 = Desempenho, -1 = Qualidade
+                case "setting.msaa_samples": case "setting.r_csgo_cmaa_enable": case "setting.r_texturefilteringquality": case "setting.shaderquality": return v;
+            }
+            return key.StartsWith("setting.videocfg_") ? v : (int?)null;
+        }
+        static bool Heavier(string text, KeyValuePair<string, string> kv) { int? old = Weight(kv.Key, Get(text, kv.Key)), now = Weight(kv.Key, kv.Value); return old != null && now != null && now > old; }
+        /// O preset deixa alguma opcao mais pesada do que o jogador usa hoje?
+        public static bool Heavier(string text, string preset) { return Changes(text, preset, "manter").Any(kv => Heavier(text, kv)); }
+        /// O que muda de verdade neste arquivo. Desempenho nunca deixa nada mais pesado: quem ja usa FSR continua com ele.
+        /// O Reflex so e ligado se estava desligado, para nao tirar o "Ligado + Boost" de quem escolheu.
+        public static Dictionary<string, string> Changes(string text, string preset, string screen)
+        {
+            return Changes(preset, screen).Where(kv =>
+            {
+                string old = Get(text, kv.Key); if (old == null || old == kv.Value) return false;
+                if (kv.Key == "setting.r_low_latency") return old == "0";
+                return preset != "desempenho" || !Heavier(text, kv);
+            }).ToDictionary(kv => kv.Key, kv => kv.Value);
         }
         static Regex Line(string key) { return new Regex("(\"" + Regex.Escape(key) + "\"\\s+\")([^\"]*)(\")", RegexOptions.IgnoreCase); }
         public static string Get(string text, string key) { var m = Line(key).Match(text); return m.Success ? m.Groups[2].Value : null; }
@@ -718,25 +772,33 @@ namespace Rage
         {
             if (o.Faceit) o.Affinity = o.Soft = o.Threads = false; // com anti-cheat, nunca tocar no processo do jogo
             Begin();
-            var cores = Cpu.Topology(); var reserved = Cpu.Reserved(cores);
+            var cores = Cpu.Topology(); var reserved = Cpu.Reserved(cores); bool train = o.Plan != null, wait = o.Faceit && !train;
             try
             {
                 Apply(o, Game.Find() != null);
                 if (Game.Find() == null)
                 {
-                    Progress("Launch", "run", o.Faceit ? "Esperando você abrir" : "A Steam está abrindo o jogo");
-                    if (o.Faceit) Say("Pronto. Abra o CS2 pelo FACEIT.");
+                    Progress("Launch", "run", wait ? "Esperando você abrir" : "A Steam está abrindo o jogo");
+                    if (wait) Say("Pronto. Abra o CS2 pelo FACEIT.");
                     else
                     {
-                        string args = Game.Args(Game.UserOptions(), o.Server ?? "", o.Affinity && o.Threads && reserved.Count > 0 ? Cpu.Threads(cores, reserved) : 0);
+                        string enter = o.Server ?? "";
+                        if (train && o.Plan.Kind != "servidor")
+                        {
+                            string rules = Train.RulesFile(o.Plan); if (rules != "") PutCfg(rules, Train.Rules(o.Plan));
+                            if (o.Plan.Kind == "granadas" && o.Plan.Nades.Count > 0) { PutCfg(Nades.GuidePath(o.Plan.Map), Nades.Write(o.Plan.Map, o.Plan.Nades)); PutCfg(Nades.After + ".cfg", Nades.Later(o.Plan.Nades[0])); }
+                            var book = Train.Load(); if (o.Plan.Kind == "mapa") { var spot = book.Find(o.Plan.Map); spot.File = Game.MapFile(spot.Id, spot.File); if (spot.File == "") throw new Exception("não achei o mapa dentro do arquivo da Steam"); }
+                            PutCfg(Train.CfgName + ".cfg", Train.Start(o.Plan, book)); enter = "+exec " + Train.CfgName;
+                        }
+                        string args = Game.Args(Game.UserOptions(), enter, o.Affinity && o.Threads && reserved.Count > 0 ? Cpu.Threads(cores, reserved) : 0);
                         Say("Abrindo o CS2 " + Regex.Replace(args, @"(\+password )\S+", "$1***"));
                         Game.Launch(args);
                     }
-                    if (!WaitGame(o.Faceit ? 3600 : 180)) { if (Cancel) Progress("Launch", "skip", "Cancelado"); else Progress("Launch", "fail", "O CS2 não abriu. Abra a Steam e tente de novo."); Say(Cancel ? "Cancelado." : "✕ O CS2 não abriu."); return; }
+                    if (!WaitGame(wait ? 3600 : 180)) { if (Cancel) Progress("Launch", "skip", "Cancelado"); else Progress("Launch", "fail", "O CS2 não abriu. Abra a Steam e tente de novo."); Say(Cancel ? "Cancelado." : "✕ O CS2 não abriu."); return; }
                 }
                 Done("Launch", "Aberto");
                 FrameStats stats = null; FrameMeter meter = null;
-                if (o.Meter && !o.Faceit)
+                if (o.Meter && !o.Faceit && !train) // treino nao entra na media das partidas
                     try { var g = Game.Find(); if (g != null) meter = new FrameMeter(g.Id, stats = new FrameStats(Checkup.MainHz(), Game.Convar("fps_max_ui", 200))); }
                     catch (Exception e) { Say("✕ Medir a partida: " + e.Message); }
                 try { Watch(o, cores, reserved, meter == null ? (Func<bool>)null : () => { meter.Tick(GameInFront()); return false; }); }
@@ -746,6 +808,12 @@ namespace Rage
             }
             catch (Exception e) { Say("✕ " + e.Message); }
             finally { Restore(); Active = false; }
+        }
+        /// Arquivo de regras na pasta do jogo. Se o jogador ja tem um igual, o dele vem antes e volta depois.
+        void PutCfg(string name, string text)
+        {
+            string f = Path.Combine(Game.CfgDir(), name), old = File.Exists(f) ? File.ReadAllText(f) : null; if (old != null && name.StartsWith("gamemode_")) text = old.TrimEnd() + "\n" + text;
+            if (Nades.OurGuide(name)) { old = null; Directory.CreateDirectory(Path.GetDirectoryName(f)); } Push(new Undo("cfg", "name", name, "old", old, "new", text)); File.WriteAllText(f, text);
         }
         void Begin()
         {
@@ -759,14 +827,14 @@ namespace Rage
         }
         void Apply(Options o, bool running)
         {
-            if (o.Power) Step("Power", ApplyPower);
+            if (o.Power) Step("Power", () => ApplyPower(o));
             if (o.Nvidia) Step("Nvidia", ApplyNvidia);
             if (o.Windows) Step("Windows", ApplyWindows);
             if (o.Services) Step("Services", ApplyServices);
             if (o.Dvr) Step("Dvr", ApplyDvr);
             if (o.Fso) Step("Fso", ApplyFso);
             if (Video.Changes(o.Preset, o.Screen).Count > 0) Step("Video", () => running ? "– entra na próxima vez, o CS2 já está aberto" : ApplyVideo(o));
-            if (o.Vibrance > 0) Step("Vibrance", () => { int old = Vibrance.Get(); if (old == o.Vibrance) return "– já estava assim"; Push(new Undo("vibrance", "old", old.ToString(), "new", o.Vibrance.ToString())); Vibrance.Set(o.Vibrance); return "de " + old + "% para " + Vibrance.Get() + "%"; });
+            if (o.Vibrance > 0) Step("Vibrance", () => { if (!Nvidia.Present()) return "– só funciona em placa NVIDIA"; int old = Vibrance.Get(); if (old == o.Vibrance) return "– já estava assim"; Push(new Undo("vibrance", "old", old.ToString(), "new", o.Vibrance.ToString())); Vibrance.Set(o.Vibrance); return "de " + old + "% para " + Vibrance.Get() + "%"; });
         }
 
         // ---------------------------------------------------------------- Medicao
@@ -784,7 +852,7 @@ namespace Rage
         // ---------------------------------------------------------------- Uma por uma
         public class Trial { public string Id, Name; public Options O; }
         /// Cada otimizacao sozinha, contra tudo desligado.
-        public static List<Trial> Trials(bool nvidia, bool pin, bool power, bool quiet)
+        public static List<Trial> Trials(bool nvidia, bool pin, bool power, bool quiet, bool shared = false)
         {
             var l = new List<Trial>();
             Action<bool, string, string, Action<Options>> add = (ok, id, name, set) => { if (!ok) return; var o = Options.None(); set(o); l.Add(new Trial { Id = id, Name = name, O = o }); };
@@ -794,14 +862,16 @@ namespace Rage
             add(pin, "SoftT", "Flexível, com -threads", o => o.Affinity = o.Soft = o.Threads = true);
             add(nvidia, "Nvidia", "Driver NVIDIA", o => o.Nvidia = true);
             add(power, "Power", "Energia no máximo", o => o.Power = true);
+            add(shared, "PowerCap", "CPU até 3 GHz, sobra energia para o vídeo", o => o.Power = o.Cap = true);
+            add(shared, "PowerFlat", "CPU sem turbo, sobra energia para o vídeo", o => o.Power = o.Flat = true);
             add(quiet, "Background", "Afastar outros programas", o => o.Background = true);
             return l;
         }
         public static List<Trial> TrialsHere()
         {
-            bool nv = true; try { using (new Nvidia()) { } } catch { nv = false; }
+            bool nv = Nvidia.Present(); if (nv) try { using (new Nvidia()) { } } catch { nv = false; }
             var cores = Cpu.Topology();
-            return Trials(nv, Cpu.Reserved(cores).Count > 0, Cpu.SmallCache().Count == 0, Cpu.Quiet(cores).Count > 0);
+            return Trials(nv, Cpu.Reserved(cores).Count > 0, Cpu.SmallCache().Count == 0, Cpu.Quiet(cores).Count > 0, Checkup.Shared());
         }
         /// Segunda bateria: tela e Windows. full = o jogador ja usa tela cheia.
         public static List<Trial> TrialsWindows(bool full, bool stretch, bool dvr, bool calm)
@@ -834,14 +904,67 @@ namespace Rage
             var l = Pins.Select(p => r.Items.FirstOrDefault(i => i.Id == p)).Where(v => v != null && v.Result == "ajuda").ToList();
             return l.Count == 0 ? null : l.First(v => v.Avg >= l.Max(x => x.Avg) - r.Margin);
         }
+        static readonly string[] Powers = { "Power", "PowerCap", "PowerFlat" };
+        /// O melhor jeito de usar a energia, ou null. Segurar a CPU so ganha se passar da margem.
+        public static Verdict BestPower(Report r)
+        {
+            var l = Powers.Select(p => r.Items.FirstOrDefault(i => i.Id == p)).Where(v => v != null && v.Result == "ajuda").ToList();
+            return l.Count == 0 ? null : l.First(v => v.Avg >= l.Max(x => x.Avg) - r.Margin);
+        }
+        // ---------------------------------------------------------------- O melhor para este PC
+        static readonly string[] Alone = { "Nvidia", "Power", "Background", "Services", "Calm", "Dvr", "Fso" }; // o Id do teste e o nome da opcao
+        /// Uma otimizacao ja testada: como esta (Was), como o teste manda ficar (On) e o resultado que decidiu.
+        /// Tuned = continua ligada, so muda o jeito de prender os nucleos.
+        public class Choice { public string Id; public bool Was, On, Tuned; public Verdict V; public bool Changes { get { return Was != On || Tuned; } } }
+        static Verdict Found(string id, Report[] tests) { return tests.Where(r => r != null).SelectMany(r => r.Items).FirstOrDefault(i => i.Id == id); }
+        /// O resultado que representa os nucleos: o melhor jeito, ou o que chegou mais perto se nenhum ajudou.
+        public static Verdict Pin(Report r) { return r == null ? null : BestPin(r) ?? r.Items.Where(i => Pins.Contains(i.Id)).OrderByDescending(i => i.Avg).FirstOrDefault(); }
+        public static bool Half(Report r) { return r != null && r.Items.Count < r.Of; }
+        /// As opcoes do jogador com o que o teste decidiu: fica ligado so o que ajudou. O que nao foi testado nao muda.
+        public static Options Best(Options now, params Report[] tests)
+        {
+            var o = now.Copy();
+            foreach (var r in tests.Where(t => t != null))
+            {
+                Func<string, Verdict> helped = id => r.Items.FirstOrDefault(i => i.Id == id && i.Result == "ajuda");
+                foreach (string id in Alone) if (r.Items.Any(i => i.Id == id)) typeof(Options).GetField(id).SetValue(o, helped(id) != null);
+                if (r.Items.Any(i => Powers.Contains(i.Id))) { var e = BestPower(r); o.Power = e != null; o.Cap = e != null && e.Id == "PowerCap"; o.Flat = e != null && e.Id == "PowerFlat"; }
+                if (Pin(r) != null)
+                {
+                    var p = BestPin(r); o.Affinity = p != null; o.Threads = p != null && p.Id.EndsWith("T"); if (p != null) o.Soft = p.Id.StartsWith("Soft");
+                }
+                var f = helped("Full"); var x = helped("Fso"); if (f == null && x == null) continue;
+                if (o.Screen == "manter" && r.Items.Any(i => i.Id == "Full")) o.Screen = "cheia";
+                if (f != null && x != null && x.Avg < f.Avg + r.Margin) o.Fso = false; // a tela cheia sozinha ja da o ganho
+            }
+            return o;
+        }
+        /// O que Best muda, item por item, para mostrar antes de aplicar.
+        public static List<Choice> Plan(Options now, params Report[] tests)
+        {
+            var best = Best(now, tests); var l = new List<Choice>(); var pin = tests.Select(Pin).FirstOrDefault(v => v != null);
+            if (pin != null) l.Add(new Choice { Id = "Affinity", Was = now.Affinity, On = best.Affinity, Tuned = now.Affinity && best.Affinity && (now.Soft != best.Soft || now.Threads != best.Threads), V = pin });
+            var held = tests.Where(r => r != null).Select(BestPower).FirstOrDefault(v => v != null);
+            foreach (string id in Alone) { var v = (id == "Power" ? held : null) ?? Found(id, tests); var f = typeof(Options).GetField(id); if (v != null) l.Add(new Choice { Id = id, Was = (bool)f.GetValue(now), On = (bool)f.GetValue(best), V = v, Tuned = id == "Power" && now.Power && best.Power && (now.Cap != best.Cap || now.Flat != best.Flat) }); }
+            if (best.Screen != now.Screen) { var v = Found("Full", tests); l.Insert(pin == null ? 0 : 1, new Choice { Id = "Screen", On = true, V = v.Result == "ajuda" ? v : Found("Fso", tests) }); }
+            return l;
+        }
+        /// O proximo passo do jogador. testar: nunca testou. usar: ha resultado que nao esta valendo. terminar: parou no meio. pronto: ja usa o melhor.
+        public static string Next(Report ours, List<Choice> plan) { return plan.Any(c => c.Changes) ? "usar" : ours == null ? "testar" : Half(ours) ? "terminar" : "pronto"; }
+        /// Os quatro jeitos de prender os nucleos viram uma linha so.
+        public static List<Verdict> Short(Report r)
+        {
+            var p = Pin(r); var l = r.Items.Where(i => !Pins.Contains(i.Id)).ToList();
+            if (p != null) l.Insert(0, new Verdict { Id = p.Id, Name = "Núcleos só para o jogo", Result = p.Result, Avg = p.Avg, Low = p.Low }); return l;
+        }
         /// Resultado novo por cima do antigo. Itens que nao existem mais saem.
         public static Report Merge(Report old, Report now, List<Trial> all)
         {
             var items = all.Select(t => now.Items.FirstOrDefault(i => i.Id == t.Id) ?? (old == null ? null : old.Items.FirstOrDefault(i => i.Id == t.Id))).Where(v => v != null).ToList();
-            return new Report { When = now.When, Base = now.Base, BaseLow = now.BaseLow, Margin = now.Margin, MarginLow = now.MarginLow, Items = items };
+            return new Report { When = now.When, Base = now.Base, BaseLow = now.BaseLow, Margin = now.Margin, MarginLow = now.MarginLow, Items = items, Of = all.Count };
         }
         public class Verdict { public string Id, Name, Result; public double Avg, Low; }
-        public class Report { public string When; public double Base, BaseLow, Margin, MarginLow; public List<Verdict> Items = new List<Verdict>(); }
+        public class Report { public string When; public double Base, BaseLow, Margin, MarginLow; public int Of; public List<Verdict> Items = new List<Verdict>(); } // Of = quantas deviam ser testadas. 0 = versao antiga, que nao guardava
         /// bases tem uma corrida a mais que tests: base, teste, base, teste, base. Cada teste e comparado com as duas bases
         /// vizinhas, e a margem sai do quanto as proprias bases variam entre si.
         public static Report Judge(List<Trial> trials, List<Score> bases, List<Score> tests)
@@ -902,6 +1025,12 @@ namespace Rage
             catch (Exception e) { Say("✕ Medição: " + e.Message); return null; }
             finally { Restore(); Active = false; }
         }
+        /// O lado "sem otimizacao". Se o preset escolhido pesa mais que os graficos do jogador, ele entra dos dois lados:
+        /// senao o custo da imagem melhor esconde o ganho das otimizacoes.
+        public static Options Plain(Options o, string video)
+        {
+            var p = Options.None(); if (video != null && Video.Heavier(video, o.Preset)) p.Preset = o.Preset; return p;
+        }
         /// started(corrida) e measured(corrida, resultado) avisam a tela. Corrida -1 = aquecimento.
         public void Benchmark(Options o, int runs, Action<int> started, Action<int, Score> measured)
         {
@@ -909,13 +1038,14 @@ namespace Rage
             try
             {
                 if (Game.Find() != null) throw new Exception("feche o CS2 antes de medir");
-                var order = Order(runs);
+                var order = Order(runs); string f = Game.VideoFile(); var plain = Plain(o, f == null ? null : File.ReadAllText(f));
+                if (plain.Preset != "manter") Say("O gráfico escolhido pesa mais que o seu, então entra nos dois lados da comparação.");
                 for (int i = 0; i < order.Length; i++)
                 {
-                    if (i == 0 && runs >= 4) { started(-1); Say("Aquecimento, não conta"); if (Measure(Options.None()) == null) return; }
+                    if (i == 0 && runs >= 4) { started(-1); Say("Aquecimento, não conta"); if (Measure(plain) == null) return; }
                     started(i);
                     Say("Corrida " + (i + 1) + ", " + (order[i] ? "com otimização" : "sem otimização"));
-                    var s = Measure(order[i] ? o : Options.None());
+                    var s = Measure(order[i] ? o : plain);
                     if (s == null) return;
                     Say("✓ Corrida " + (i + 1) + ": " + Math.Round(s.Avg) + " FPS, 1% pior " + Math.Round(s.Low));
                     measured(i, s);
@@ -1043,19 +1173,21 @@ namespace Rage
             string v = WinReg.FsoValue(GetUser(WinReg.Layers, exe)); if (v == null) return "– já estavam desligadas";
             SetUser(WinReg.Layers, exe, v); return "desligadas só no CS2";
         }
-        string ApplyPower()
+        string ApplyPower(Options o)
         {
-            if (Cpu.SmallCache().Count > 0) return "– este Ryzen X3D rende mais no plano do Windows";
+            bool hold = (o.Cap || o.Flat) && Checkup.Shared();
+            if (!hold && Cpu.SmallCache().Count > 0) return "– este Ryzen X3D rende mais no plano do Windows";
             string before = Power.Active();
             if (before == null) throw new Exception("plano ativo desconhecido");
             Push(new Undo("power", "guid", before));
-            int n = Power.Create();
+            int n = 0; if (hold) Power.Hold(before == Power.Guid ? Power.Balanced : before, o.Flat); else n = Power.Create();
             Power.Activate(Power.Guid);
             if (Power.Active() != Power.Guid) throw new Exception("o Windows não trocou de plano");
-            return "plano ativo, " + n + " ajustes";
+            return hold ? (o.Flat ? "CPU sem turbo" : "CPU até 3 GHz") + ", sobra energia para o vídeo" : "plano ativo, " + n + " ajustes";
         }
         string ApplyNvidia()
         {
+            if (!Nvidia.Present()) return "– este PC não tem placa NVIDIA";
             using (var nv = new Nvidia())
             {
                 var u = new Undo("nvidia");
@@ -1109,11 +1241,9 @@ namespace Rage
             if (o.Screen == "esticada" && !Checkup.HasMode(Video.StretchW, Video.StretchH)) throw new Exception("o monitor não aceita " + Video.StretchW + " x " + Video.StretchH);
             string text = File.ReadAllText(f), next = text;
             var u = new Undo("video", "@path", f);
-            foreach (var kv in Video.Changes(o.Preset, o.Screen))
+            foreach (var kv in Video.Changes(text, o.Preset, o.Screen))
             {
-                string old = Video.Get(text, kv.Key);
-                if (old == null || old == kv.Value) continue;
-                u.Data[kv.Key] = old + "|" + kv.Value;
+                u.Data[kv.Key] = Video.Get(text, kv.Key) + "|" + kv.Value;
                 next = Video.Set(next, kv.Key, kv.Value);
             }
             if (next == text) return "– já estava assim";
@@ -1187,6 +1317,11 @@ namespace Rage
                     if (!Game.ConvarFiles().Concat(new[] { Game.VideoFile() }).Contains(path, StringComparer.OrdinalIgnoreCase)) break;
                     if (Game.Find() != null) throw new Exception("feche o CS2 para devolver as configs");
                     File.WriteAllBytes(path, Convert.FromBase64String(u.Get("content")));
+                    break;
+                case "cfg":
+                    if (!Train.OurFile(u.Get("name"))) break;
+                    string c_ = Path.Combine(Game.CfgDir(), u.Get("name")); if (!File.Exists(c_) || !Nades.OurGuide(u.Get("name")) && File.ReadAllText(c_) != u.Get("new")) break; // o jogador mexeu: fica o dele
+                    if (u.Get("old") == null) File.Delete(c_); else File.WriteAllText(c_, u.Get("old"));
                     break;
                 case "video":
                     string f = u.Get("@path");

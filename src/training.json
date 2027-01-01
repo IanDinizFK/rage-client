@@ -1,0 +1,30 @@
+{
+  "Places": [
+    { "Id": "de_mirage", "Name": "Mirage" }, { "Id": "de_inferno", "Name": "Inferno" }, { "Id": "de_dust2", "Name": "Dust II" }, { "Id": "de_nuke", "Name": "Nuke" }, { "Id": "de_ancient", "Name": "Ancient" }, { "Id": "de_anubis", "Name": "Anubis" }, { "Id": "de_cache", "Name": "Cache" }
+  ],
+  "Networks": [
+    { "Id": "pracc", "Tab": "dm", "Name": "PRACC", "Look": "fps", "Perk": "Bom de FPS", "Kind": "\\] ?(.+?) ?!", "Note": "", "Words": ["WARMUP.PRACC.COM"],
+      "Known": ["169.150.198.104:25028", "169.150.198.105:25208", "103.88.232.53:26539", "177.54.147.139:26520", "103.88.232.53:26114", "103.88.232.53:26601", "169.150.198.99:25236", "177.54.147.139:26200", "169.150.198.104:26630"] },
+    { "Id": "fire", "Tab": "retake", "Name": "Fire Games", "Look": "skins", "Perk": "Skins e facas", "Kind": "(RETAKE [^★]+?) *★", "Note": "A maioria pede conta Prime.", "Words": ["FIREGAMES", "RETAKE"],
+      "Known": ["169.150.198.104:26545", "169.150.198.99:26553", "169.150.198.99:26091", "169.150.198.103:26645", "169.150.198.105:25321", "169.150.198.104:25558", "169.150.198.105:26837", "169.150.198.99:26444", "169.150.198.105:25376", "169.150.198.104:26583", "169.150.198.103:26941", "169.150.198.104:25877", "169.150.198.103:25022", "169.150.198.103:26823", "169.150.198.99:26377"] }
+  ],
+  "Servers": [],
+  "Maps": [
+    { "Id": "3838287398", "Scene": "prefire", "File": "", "Name": "PREGAME", "Group": "Prefire e granadas", "Text": "Prefire em 11 mapas com bots que atiram de volta, retake e AWP", "Mb": 25 },
+    { "Id": "3070715607", "Scene": "util", "File": "yprac_hub", "Name": "Yprac Hub", "Group": "Prefire e granadas", "Text": "Prefire e granadas nos mapas competitivos", "Mb": 203 },
+    { "Id": "3070244462", "Scene": "aim", "File": "aim_botz", "Name": "Aim Botz", "Group": "Mira", "Text": "Bots parados ou andando, com qualquer arma", "Mb": 130 },
+    { "Id": "3105821815", "Scene": "rush", "File": "aim_rush", "Name": "Aim_Rush", "Group": "Mira", "Text": "Mira e reflexo", "Mb": 121 },
+    { "Id": "3100869952", "Scene": "spray", "File": "recoil_master", "Name": "Recoil Master", "Group": "Mira", "Text": "Controle de spray, arma por arma", "Mb": 141 },
+    { "Id": "3355497176", "Scene": "move", "File": "movement_hub", "Name": "Movement Hub", "Group": "Movimento", "Text": "Pulos e movimentação", "Mb": 177 },
+    { "Id": "3604696412", "Scene": "all", "File": "training", "Name": "TRAINING.01", "Group": "Vários treinos", "Text": "Mira, spray, prefire e movimento no mesmo mapa", "Mb": 582 },
+    { "Id": "3086023598", "Scene": "mix", "File": "5e_aimhub", "Name": "5e_aimhub", "Group": "Vários treinos", "Text": "Vários exercícios de mira num mapa só", "Mb": 182 },
+    { "Id": "3070389038", "Scene": "peek", "File": "", "Name": "CSStats Training", "Group": "Vários treinos", "Text": "Exercícios variados", "Mb": 673 },
+    { "Id": "3070193546", "Scene": "cross", "File": "xhair_v4", "Name": "Crosshair Generator", "Group": "Montar a mira", "Text": "Monte e teste a sua mira dentro do jogo", "Mb": 75 }
+  ],
+  "Routines": [
+    { "Id": "aquecer", "Name": "Aquecer", "Text": "Antes de jogar", "Steps": [ { "Map": "3070244462", "Minutes": 7 }, { "Map": "3100869952", "Minutes": 5 }, { "Map": "3105821815", "Minutes": 3 } ] },
+    { "Id": "mira", "Name": "Mira", "Text": "Um treino completo de mira", "Steps": [ { "Map": "3070244462", "Minutes": 12 }, { "Map": "3105821815", "Minutes": 8 }, { "Map": "3100869952", "Minutes": 10 } ] },
+    { "Id": "prefire", "Name": "Prefire", "Text": "Escolha um mapa competitivo e fique nele", "Steps": [ { "Map": "3838287398", "Minutes": 20 }, { "Map": "3070715607", "Minutes": 10 } ] },
+    { "Id": "movimento", "Name": "Movimento", "Text": "Pulos e controle do boneco", "Steps": [ { "Map": "3355497176", "Minutes": 15 } ] }
+  ]
+}

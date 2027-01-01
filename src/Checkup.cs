@@ -86,7 +86,7 @@ namespace Rage
             var m = Wmi("SELECT Capacity,Speed,ConfiguredClockSpeed,PartNumber FROM Win32_PhysicalMemory");
             if (m.Count == 0) yield break;
             long gb = m.Sum(x => Convert.ToInt64(x["Capacity"])) >> 30;
-            yield return Ram(gb, m.Count, m.Min(x => Convert.ToInt32(x["ConfiguredClockSpeed"] ?? 0)), m.Min(x => Math.Max(Convert.ToInt32(x["Speed"] ?? 0), PartSpeed(Convert.ToString(x["PartNumber"])))));
+            yield return Ram(gb, m.Count, m.Min(x => Convert.ToInt32(x["ConfiguredClockSpeed"] ?? 0)), m.Min(x => Math.Max(Convert.ToInt32(x["Speed"] ?? 0), PartSpeed(Convert.ToString(x["PartNumber"])))), m.Select(x => Convert.ToInt64(x["Capacity"])).Distinct().Count() > 1);
             if (gb < 16) yield return new Check(Pc, "Quantidade de memória", "warn", gb + " GB", "Com 16 GB, o CS2 divide melhor o espaço com Discord e navegador.");
         }
         /// Velocidade escrita no codigo do pente, como em F4-3600C16 ou CMK16GX4M2B3200C16. 0 = nao achei.
@@ -95,18 +95,33 @@ namespace Rage
             var known = new[] { 2400, 2666, 2933, 3000, 3200, 3333, 3400, 3466, 3600, 3733, 3800, 4000, 4133, 4266, 4400, 4800, 5200, 5600, 6000, 6200, 6400, 6600, 6800, 7000, 7200, 7600, 8000, 8200, 8400 };
             return Regex.Matches(part ?? "", @"(?<!\d)\d{4}(?!\d)").Cast<Match>().Select(x => int.Parse(x.Value)).Where(known.Contains).DefaultIfEmpty(0).Max();
         }
-        public static Check Ram(long gb, int sticks, int now, int rated)
+        public static Check Ram(long gb, int sticks, int now, int rated, bool uneven = false)
         {
             if (now == 0) return new Check(Pc, "Memória", "info", gb + " GB, velocidade não informada");
             if (Math.Abs(now * 2 - rated) <= 40) now = rated; // alguns PCs informam metade
             string text = gb + " GB em " + (sticks == 1 ? "1 pente" : sticks + " pentes") + " a " + now + " MT/s";
             if (rated - now > 60) return new Check(Pc, "Memória", "bad", text + ", e ela foi feita para " + rated, "Ligue o XMP (Intel) ou EXPO/DOCP (AMD) na BIOS. O app não mexe na BIOS.");
             if (sticks == 1) return new Check(Pc, "Memória", "warn", text, "Com dois pentes iguais, a memória trabalha em dois canais e o CS2 ganha.");
+            if (sticks == 2 && uneven) return new Check(Pc, "Memória", "warn", text + ", de tamanhos diferentes", "Só uma parte trabalha em dois canais. Com dois pentes iguais, o CS2 ganha, e mais ainda sem placa dedicada.");
             return new Check(Pc, "Memória", "ok", text);
         }
 
         // ------------------------------------------------------------ Placa de video
-        public static bool Dedicated(string name) { return Regex.IsMatch(name ?? "", @"GeForce|\bRTX\b|\bGTX\b|Radeon (\(TM\) )?(RX|Pro|VII|R[579])|Arc(\(TM\))? [AB]\d", RegexOptions.IgnoreCase); }
+        /// Vega 3 a 11 e "R5 Graphics" sao video integrado, mesmo com RX no nome.
+        public static bool Dedicated(string name) { return !Regex.IsMatch(name ?? "", @"Vega (3|6|7|8|9|10|11)\b|\bR[2-7] Graphics", RegexOptions.IgnoreCase) && Regex.IsMatch(name ?? "", @"GeForce|\bRTX\b|\bGTX\b|Radeon ?(\(TM\) )?(RX|Pro|VII|R[579])|Arc(\(TM\))? [AB]\d", RegexOptions.IgnoreCase); }
+        /// O CS2 roda no video integrado: nao ha placa dedicada, e CPU e video dividem energia e memoria.
+        public static bool Shared() { try { return Shared(Wmi("SELECT Name FROM Win32_VideoController").Select(x => Convert.ToString(x["Name"]))); } catch { return false; } }
+        public static bool Shared(IEnumerable<string> cards) { var l = cards.ToList(); return !l.Any(Dedicated) && l.Any(c => Regex.IsMatch(c, "AMD|Radeon|Intel", RegexOptions.IgnoreCase)); }
+        /// Memoria que a BIOS separa para o video integrado. Nao muda o FPS sozinha quando ja cabe o jogo, entao nunca e um alerta.
+        public static Check Reserve(string card, string cpu, double gb, double ram)
+        {
+            const string title = "Memória do vídeo integrado"; string size = gb < 1 ? Math.Round(gb * 1024) + " MB" : Math.Round(gb, 1) + " GB";
+            if (Regex.IsMatch(card, "Intel", RegexOptions.IgnoreCase))
+                return new Check(Pc, title, "info", "O driver pega da RAM quando precisa", Regex.IsMatch(cpu, @"Core.*Ultra", RegexOptions.IgnoreCase) ? "O Intel Graphics Software pode ter a opção de mudar o limite. Não achamos prova de FPS no CS2." : "O truque de aumentar pelo registro só muda o número mostrado, não o FPS.");
+            if (gb >= 1) return new Check(Pc, title, "ok", size + " reservados", "Mais que isso não tem prova de FPS no CS2 e tira RAM do Windows.");
+            if (ram < 15) return new Check(Pc, title, "info", size + " reservados", "Com pouca RAM, deixe no automático. O vídeo pega mais quando precisa.");
+            return new Check(Pc, title, "info", size + " reservados", (Regex.IsMatch(cpu, @"Ryzen AI", RegexOptions.IgnoreCase) ? "Teste 2 GB ou mais no AMD Adrenalin, em Desempenho, Ajuste, Variable Graphics Memory." : "Se a BIOS tiver UMA Frame Buffer Size, teste 2 GB.") + " Meça antes e depois: o ganho varia.");
+        }
         static IEnumerable<Check> Graphics()
         {
             var cards = Wmi("SELECT Name,DriverDate FROM Win32_VideoController").Select(x => new { Name = Convert.ToString(x["Name"]), Date = Convert.ToString(x["DriverDate"]) }).ToList();
@@ -115,11 +130,16 @@ namespace Rage
             var main = Displays().Where(d => (d.Flags & 4) != 0).Select(d => d.Text).FirstOrDefault() ?? "";
             yield return Cable(card == null ? null : card.Name, main, laptop);
             var first = card ?? cards.FirstOrDefault();
+            if (Shared(cards.Select(c => c.Name)))
+            {
+                string chip = cards.Select(c => c.Name).First(n => Regex.IsMatch(n, "AMD|Radeon|Intel", RegexOptions.IgnoreCase)); object gb = Export.Vram(chip.Trim());
+                if (gb != null || chip.Contains("Intel")) yield return Reserve(chip, Cpu.Model(), gb == null ? 0 : (double)gb, Wmi("SELECT Capacity FROM Win32_PhysicalMemory").Sum(x => Convert.ToInt64(x["Capacity"])) / 1073741824.0);
+            }
             if (first != null && first.Date.Length >= 8) yield return Driver(first.Name, ManagementDateTimeConverter.ToDateTime(first.Date), DateTime.Now);
-            if (card != null && Regex.IsMatch(card.Name, "RTX|GTX")) { var bar = Rebar(Smi()); if (bar != null) yield return bar; }
+            if (card != null && Regex.IsMatch(card.Name, "RTX|GTX")) { var bar = Rebar(Smi(), card.Name); if (bar != null) yield return bar; }
             object h = Reg(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode");
             bool on = h is int && (int)h == 2;
-            yield return new Check(Pc, "Agendamento de GPU (HAGS)", on ? "ok" : "info", on ? "Ligado" : "Desligado ou no padrão do driver", on ? "" : "Num teste publicado, ligado rendeu 0,7%. Vale testar, pede reiniciar.", on ? null : "ms-settings:display-advancedgraphics", "Abrir configuração");
+            yield return new Check(Pc, "Agendamento de GPU (HAGS)", on ? "ok" : "info", on ? "Ligado" : "Desligado ou no padrão do driver", on || card == null ? "" : "Num teste publicado, ligado rendeu 0,7%. Vale testar, pede reiniciar.", on || card == null ? null : "ms-settings:display-advancedgraphics", "Abrir configuração");
         }
         public static Check Cable(string card, string main, bool laptop)
         {
@@ -137,11 +157,12 @@ namespace Rage
             }
         }
         /// Sem o Resizable BAR, o processador so enxerga 256 MB da placa por vez.
-        public static Check Rebar(string smi)
+        public static Check Rebar(string smi, string card)
         {
             var fb = Regex.Match(smi ?? "", @"FB Memory Usage\s+Total\s*:\s*(\d+) MiB"); var bar = Regex.Match(smi ?? "", @"BAR1 Memory Usage\s+Total\s*:\s*(\d+) MiB"); if (!fb.Success || !bar.Success) return null;
             bool on = int.Parse(bar.Groups[1].Value) > 256 && int.Parse(bar.Groups[1].Value) >= int.Parse(fb.Groups[1].Value) / 2;
-            return new Check(Pc, "Resizable BAR", on ? "ok" : "warn", on ? "Ligado" : "Desligado", on ? "" : "Se a sua placa for RTX 30 ou mais nova, ligue Above 4G Decoding e Resizable BAR na BIOS.");
+            if (!on && !Regex.IsMatch(card ?? "", @"RTX [3-9]0\d0")) return null; // GTX e RTX 20 nao tem: nao ha o que ligar
+            return new Check(Pc, "Resizable BAR", on ? "ok" : "warn", on ? "Ligado" : "Desligado", on ? "" : "A sua placa aceita. Ligue Above 4G Decoding e Resizable BAR na BIOS. O app não mexe na BIOS.");
         }
         public static Check Driver(string card, DateTime date, DateTime now)
         {
@@ -197,7 +218,7 @@ namespace Rage
             if (Game.Exe() == null) { yield return new Check(Cs, "Instalação", "bad", "CS2 não encontrado", "Instale o CS2 pela Steam."); yield break; }
             string f = Game.VideoFile(), low = f == null ? null : Video.Get(File.ReadAllText(f), "setting.r_low_latency");
             if (f != null) { string v = File.ReadAllText(f); yield return Screen(Video.Get(v, "setting.fullscreen"), Video.Get(v, "setting.coop_fullscreen"), Video.Get(v, "setting.nowindowborder")); }
-            foreach (var c in Launch(Game.UserOptions(), low)) yield return c;
+            foreach (var c in Launch(Game.UserOptions(), Nvidia.Present() ? low : null, Nvidia.Present())) yield return c;
         }
         public static Check Screen(string full, string coop, string borderless)
         {
@@ -205,13 +226,13 @@ namespace Rage
             bool wide = coop == "1" || borderless == "1";
             return new Check(Cs, "Modo de tela", wide ? "info" : "warn", wide ? "Tela cheia em janela" : "Janela", "Em Tela cheia o jogo fala direto com o monitor. Dá para escolher em Jogar e comparar em Medir FPS." + (wide ? "" : " Se você usa janela por causa de uma overlay, deixe assim."));
         }
-        public static IEnumerable<Check> Launch(string options, string reflex)
+        public static IEnumerable<Check> Launch(string options, string reflex, bool nvidia = true)
         {
             Func<string, bool> has = o => Regex.IsMatch(options ?? "", @"(^|\s)" + Regex.Escape(o) + @"(\s|$)", RegexOptions.IgnoreCase);
             const string where = "Steam, CS2, Propriedades, Opções de inicialização.";
-            if (has("-noreflex")) yield return new Check(Cs, "NVIDIA Reflex", "warn", "Desligado pela opção -noreflex", "Com o Reflex, a NVIDIA anuncia até 35% menos atraso, em troca de um pouco de FPS. Tire a opção em " + where);
+            if (nvidia && has("-noreflex")) yield return new Check(Cs, "NVIDIA Reflex", "warn", "Desligado pela opção -noreflex", "Com o Reflex, a NVIDIA anuncia até 35% menos atraso, em troca de um pouco de FPS. Tire a opção em " + where);
             else if (reflex == "0") yield return new Check(Cs, "NVIDIA Reflex", "warn", "Desligado no jogo", "Ligue em Vídeo, Vídeo avançado. Diminui o atraso do mouse, em troca de um pouco de FPS.");
-            else if (reflex != null) yield return new Check(Cs, "NVIDIA Reflex", "ok", "Ligado, se a sua placa for NVIDIA");
+            else if (reflex != null) yield return new Check(Cs, "NVIDIA Reflex", "ok", "Ligado");
             if (has("-threads")) yield return new Check(Cs, "Opção -threads", "info", "Você já define a sua", "O app respeita e não manda a dele.");
             var idle = new[] { "-high", "-nojoy", "-novid", "-tickrate", "-refresh", "-freq" }.Where(has).Where(o => o != "-novid").ToList();
             if (idle.Count > 0) yield return new Check(Cs, "Opções sem efeito no FPS", "info", string.Join(" ", idle), "Não atrapalham. Pode tirar em " + where);

@@ -7,7 +7,7 @@
     <!-- Cores: docs/DESIGN.md. S = fumaca, do fundo para a frente -->
     <SolidColorBrush x:Key="S950" Color="#0E1417"/><SolidColorBrush x:Key="S900" Color="#151E22"/><SolidColorBrush x:Key="S850" Color="#1C272C"/><SolidColorBrush x:Key="S800" Color="#233036"/><SolidColorBrush x:Key="S700" Color="#2A383E"/><SolidColorBrush x:Key="S600" Color="#3A4B52"/>
     <SolidColorBrush x:Key="S500" Color="#56676E"/><SolidColorBrush x:Key="S400" Color="#8FA3AB"/><SolidColorBrush x:Key="Bone" Color="#E8E4DA"/>
-    <SolidColorBrush x:Key="C4" Color="#FF6B1A"/><SolidColorBrush x:Key="Ember" Color="#FFB347"/><SolidColorBrush x:Key="Gain" Color="#4ADE80"/><SolidColorBrush x:Key="Blood" Color="#FF6472"/>
+    <SolidColorBrush x:Key="C4" Color="#FF6B1A"/><SolidColorBrush x:Key="Ember" Color="#FFB347"/><SolidColorBrush x:Key="Gain" Color="#4ADE80"/><SolidColorBrush x:Key="Blood" Color="#FF6472"/><SolidColorBrush x:Key="Ice" Color="#7CC9E0"/><LinearGradientBrush x:Key="Fade" StartPoint="0,1" EndPoint="1,0"><GradientStop Color="#FF6FA5" Offset="0"/><GradientStop Color="#FFC247" Offset="1"/></LinearGradientBrush>
     <SolidColorBrush x:Key="EmberSoft" Color="#1FFFB347"/><SolidColorBrush x:Key="Scrim" Color="#CC080C0E"/>
     <FontFamily x:Key="Display">pack://application:,,,/fonts/#Big Shoulders Display</FontFamily>
     <Style x:Key="Focus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Rectangle Stroke="#FFB347" StrokeThickness="2" RadiusX="8" RadiusY="8" Margin="-4"/></ControlTemplate></Setter.Value></Setter></Style>
@@ -46,7 +46,7 @@
     <!-- Paginas, no topo -->
     <Style x:Key="Nav" TargetType="RadioButton">
       <Setter Property="Foreground" Value="{StaticResource S400}"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="15"/><Setter Property="Cursor" Value="Hand"/><Setter Property="GroupName" Value="nav"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/><Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
-      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton"><Border Height="60" Background="Transparent" Padding="16,0"><ContentPresenter VerticalAlignment="Center"/></Border>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton"><Border Height="60" Background="Transparent" Padding="13,0"><ContentPresenter VerticalAlignment="Center"/></Border>
         <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{StaticResource Bone}"/></Trigger><Trigger Property="IsChecked" Value="True"><Setter Property="Foreground" Value="{StaticResource Bone}"/></Trigger></ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
@@ -55,6 +55,20 @@
       <Setter Property="Foreground" Value="{StaticResource S400}"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton"><Border MinHeight="36" Background="Transparent" Padding="16,0"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
         <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{StaticResource Bone}"/></Trigger><Trigger Property="IsChecked" Value="True"><Setter Property="Foreground" Value="{StaticResource Bone}"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <!-- Linha que se escolhe: uma por vez, em toda a pagina -->
+    <Style x:Key="Choice" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{StaticResource Bone}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/><Setter Property="Margin" Value="0,0,0,6"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton"><Border x:Name="b" CornerRadius="10" Background="{StaticResource S900}" BorderBrush="{StaticResource S900}" BorderThickness="1" Padding="15,10,15,11" MinHeight="60"><ContentPresenter VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource S850}"/></Trigger><Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource S850}"/><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource C4}"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <!-- Card com imagem: uma escolha por vez -->
+    <Style x:Key="Tile" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{StaticResource Bone}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton"><Grid Background="Transparent"><ContentPresenter/><Border x:Name="b" CornerRadius="10" BorderBrush="{StaticResource S700}" BorderThickness="1"/></Grid>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource S400}"/></Trigger><Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource C4}"/><Setter TargetName="b" Property="BorderThickness" Value="2"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55"/></Trigger></ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style TargetType="r:Seg"><Setter Property="Background" Value="{StaticResource S900}"/><Setter Property="HorizontalAlignment" Value="Left"/></Style>
@@ -75,7 +89,7 @@
   <Grid x:Name="Root" Background="{StaticResource S950}">
     <!-- Cenario da pagina Jogar: o mural do MIXRAGE e o mascote, atras de tudo -->
     <Grid x:Name="Stage">
-      <Image Source="pack://application:,,,/mural.jpg" Stretch="UniformToFill" HorizontalAlignment="Right" VerticalAlignment="Center" Opacity="0.62" RenderOptions.BitmapScalingMode="HighQuality"/>
+      <Image x:Name="Mural" Source="pack://application:,,,/mural.jpg" Stretch="UniformToFill" HorizontalAlignment="Right" VerticalAlignment="Center" Opacity="0.62" RenderOptions.BitmapScalingMode="HighQuality"/>
       <Rectangle><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#FF0E1417" Offset="0.3"/><GradientStop Color="#990E1417" Offset="0.6"/><GradientStop Color="#330E1417" Offset="1"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
       <Rectangle><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#FF0E1417" Offset="0.08"/><GradientStop Color="#D00E1417" Offset="0.34"/><GradientStop Color="#000E1417" Offset="0.62"/><GradientStop Color="#000E1417" Offset="0.6"/><GradientStop Color="#F20E1417" Offset="1"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
       <Image x:Name="Mascot" Source="pack://application:,,,/mascote.png" Height="486" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,0" RenderOptions.BitmapScalingMode="HighQuality"/>
@@ -97,6 +111,7 @@
         <TextBlock x:Name="Brand" AutomationProperties.HeadingLevel="Level1" Text="RAGE CLIENT" FontFamily="{StaticResource Display}" FontWeight="Black" FontSize="28" VerticalAlignment="Center" Margin="40,0,20,0"/>
         <r:Seg x:Name="Nav" Background="Transparent" Mark="{StaticResource C4}" Margin="8,0,0,0">
           <RadioButton x:Name="NavJogar" Style="{StaticResource Nav}" Content="Jogar" IsChecked="True"/>
+          <RadioButton x:Name="NavTreinar" Style="{StaticResource Nav}" Content="Treinar"/>
           <RadioButton x:Name="NavOtim" Style="{StaticResource Nav}" Content="Otimizações"/>
           <RadioButton x:Name="NavMedir" Style="{StaticResource Nav}" Content="Medir FPS"/>
           <RadioButton x:Name="NavRaio" Style="{StaticResource Nav}" Content="Raio-X do PC"/>
@@ -116,29 +131,38 @@
             <ScrollViewer x:Name="IdlePanel" VerticalScrollBarVisibility="Auto" Margin="-4"><Grid Margin="4">
               <Grid.ColumnDefinitions><ColumnDefinition Width="78"/><ColumnDefinition/></Grid.ColumnDefinitions>
               <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-              <TextBlock Text="Abrir por" FontWeight="SemiBold" Margin="0,13,0,0"/>
-              <StackPanel Grid.Column="1" Margin="0,0,0,18">
+              <StackPanel x:Name="BestJogar" Grid.ColumnSpan="2"/>
+              <TextBlock Grid.Row="1" Text="Abrir por" FontWeight="SemiBold" Margin="0,13,0,0"/>
+              <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,0,18">
                 <StackPanel Orientation="Horizontal">
                   <r:Seg Radius="10" Inset="4" Thumb="{StaticResource S600}"><RadioButton x:Name="Steam" GroupName="o" Content="Steam" IsChecked="True"/><RadioButton x:Name="Faceit" GroupName="o" Content="FACEIT"/><RadioButton x:Name="Ip" GroupName="o" Content="Servidor"/></r:Seg>
                   <TextBox x:Name="Address" Visibility="Collapsed" Width="186" Margin="10,0,0,0" MaxLength="120" AutomationProperties.Name="Endereço do servidor"/>
                 </StackPanel>
                 <TextBlock x:Name="OpenHint" Style="{StaticResource Soft}" FontSize="13" Margin="4,6,0,0"/>
               </StackPanel>
-              <TextBlock Grid.Row="1" Text="Gráficos" FontWeight="SemiBold" Margin="0,13,0,0"/>
-              <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,0,18">
+              <TextBlock Grid.Row="2" Text="Imagem" FontWeight="SemiBold"/>
+              <StackPanel Grid.Row="2" Grid.Column="1" Margin="4,0,0,14">
+                <TextBlock x:Name="ImageNow" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <Button x:Name="MoreJogar" Style="{StaticResource Link}" HorizontalAlignment="Left" FontSize="13" Margin="0,2,0,0"/>
+              </StackPanel>
+              <!-- So aparece em Mudar -->
+              <Grid x:Name="Image" Grid.Row="3" Grid.ColumnSpan="2" Visibility="Collapsed"><Grid.ColumnDefinitions><ColumnDefinition Width="78"/><ColumnDefinition/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <TextBlock Text="Gráficos" FontWeight="SemiBold" Margin="0,13,0,0"/>
+              <StackPanel Grid.Column="1" Margin="0,0,0,18">
                 <r:Seg Radius="10" Inset="4" Thumb="{StaticResource S600}"><RadioButton x:Name="manter" GroupName="v" Content="Os meus" IsChecked="True"/><RadioButton x:Name="competitivo" GroupName="v" Content="Competitivo"/><RadioButton x:Name="desempenho" GroupName="v" Content="Desempenho"/><RadioButton x:Name="equilibrado" GroupName="v" Content="Equilibrado"/></r:Seg>
                 <TextBlock x:Name="VideoHint" Style="{StaticResource Soft}" FontSize="13" Margin="4,6,0,0"/>
               </StackPanel>
-              <TextBlock Grid.Row="2" Text="Tela" FontWeight="SemiBold" Margin="0,13,0,0"/>
-              <StackPanel Grid.Row="2" Grid.Column="1" Margin="0,0,0,18">
+              <TextBlock Grid.Row="1" Text="Tela" FontWeight="SemiBold" Margin="0,13,0,0"/>
+              <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,0,18">
                 <r:Seg Radius="10" Inset="4" Thumb="{StaticResource S600}"><RadioButton x:Name="TelaManter" GroupName="t" Content="Como está" IsChecked="True"/><RadioButton x:Name="TelaCheia" GroupName="t" Content="Tela cheia"/><RadioButton x:Name="TelaEsticada" GroupName="t" Content="4:3 esticada"/></r:Seg>
                 <TextBlock x:Name="TelaHint" Style="{StaticResource Soft}" FontSize="13" Margin="4,6,0,0"/>
               </StackPanel>
-              <TextBlock Grid.Row="3" Text="Vibrance" FontWeight="SemiBold" Margin="0,13,0,0"/>
-              <StackPanel Grid.Row="3" Grid.Column="1">
+              <TextBlock x:Name="CorName" Grid.Row="2" Text="Vibrance" FontWeight="SemiBold" Margin="0,13,0,0"/>
+              <StackPanel x:Name="CorBox" Grid.Row="2" Grid.Column="1">
                 <r:Seg Radius="10" Inset="4" Thumb="{StaticResource S600}"><RadioButton x:Name="CorManter" GroupName="c" Content="Como está" IsChecked="True"/><RadioButton x:Name="Cor65" GroupName="c" Content="65%"/><RadioButton x:Name="Cor80" GroupName="c" Content="80%"/><RadioButton x:Name="Cor100" GroupName="c" Content="100%"/></r:Seg>
                 <TextBlock x:Name="CorHint" Style="{StaticResource Soft}" FontSize="13" Margin="4,6,0,0"/>
               </StackPanel>
+              </Grid>
             </Grid></ScrollViewer>
             <ScrollViewer x:Name="RunPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Steps" Margin="0,0,10,0"/></ScrollViewer>
           </Grid>
@@ -159,19 +183,79 @@
         </StackPanel>
       </Grid>
 
+      <!-- Treinar: o palco mostra o treino escolhido, os cards ficam ao lado -->
+      <DockPanel x:Name="PageTreinar" Margin="40,14,40,14" Visibility="Collapsed">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+          <r:Seg DockPanel.Dock="Right" Radius="10" Inset="4" Thumb="{StaticResource S600}" VerticalAlignment="Center"><RadioButton x:Name="TabMaps" GroupName="traintab" Content="Mira e prefire" IsChecked="True"/><RadioButton x:Name="TabPlan" GroupName="traintab" Content="Rotinas"/><RadioButton x:Name="TabDm" GroupName="traintab" Content="DM"/><RadioButton x:Name="TabRetake" GroupName="traintab" Content="Retake"/><RadioButton x:Name="TabNade" GroupName="traintab" Content="Granadas"/></r:Seg>
+          <TextBlock Text="Treinar" Style="{StaticResource H1}" VerticalAlignment="Center"/>
+        </DockPanel>
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="1.18*"/><ColumnDefinition Width="18"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <DockPanel>
+            <StackPanel x:Name="BotsMore" DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0"><r:Seg x:Name="BotLevels" Radius="10" Inset="4" Thumb="{StaticResource S600}"/><TextBlock Text="Só headshot" FontWeight="SemiBold" VerticalAlignment="Center" Margin="18,0,6,0"/><CheckBox x:Name="DmHead" HorizontalAlignment="Left" AutomationProperties.Name="Só headshot"/></StackPanel>
+            <Grid x:Name="StageBox">
+              <r:Scene x:Name="StageBack" Radius="14" Stage="True"/><r:Scene x:Name="StageFront" Radius="14" Stage="True"/>
+              <Border x:Name="StageNet" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="18" Padding="14,8,18,9" CornerRadius="10" Background="{StaticResource S950}" IsHitTestVisible="False"/>
+              <DockPanel x:Name="NadeStage" Visibility="Collapsed">
+                <DockPanel DockPanel.Dock="Bottom" Margin="4,12,0,0">
+                  <StackPanel x:Name="NadeWays" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0"><Button x:Name="WayPrev" Content="Anterior"/><TextBlock x:Name="WayText" VerticalAlignment="Center" FontWeight="SemiBold" Margin="12,0"/><Button x:Name="WayNext" Content="Próximo"/></StackPanel>
+                  <StackPanel x:Name="NadeWords"><TextBlock x:Name="NadeName" FontFamily="{StaticResource Display}" FontWeight="Black" FontSize="40" LineHeight="40" LineStackingStrategy="BlockLineHeight" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="NadeText" FontSize="15" TextWrapping="Wrap" Margin="0,3,0,0"/></StackPanel>
+                </DockPanel>
+                <Grid><r:Radar x:Name="NadeRadar"/><TextBlock x:Name="NadeWait" Style="{StaticResource Soft}" HorizontalAlignment="Center" VerticalAlignment="Center"/><Button x:Name="NadeFloor" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12"/></Grid>
+              </DockPanel>
+              <StackPanel x:Name="StageWords" VerticalAlignment="Bottom" Margin="26,0,26,20" IsHitTestVisible="False"><TextBlock x:Name="StageName" FontFamily="{StaticResource Display}" FontWeight="Black" FontSize="58" LineHeight="54" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap"/><TextBlock x:Name="StageText" FontSize="16" LineHeight="22" TextWrapping="Wrap" Margin="0,6,0,0"/></StackPanel>
+            </Grid>
+          </DockPanel>
+          <Grid Grid.Column="2">
+            <ScrollViewer x:Name="PaneMaps" VerticalScrollBarVisibility="Auto" Margin="0,0,-14,0"><r:Columns x:Name="TrainRows" Gap="10" MinColumn="190" Margin="0,0,14,0"/></ScrollViewer>
+            <ScrollViewer x:Name="PanePlan" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Margin="0,0,-14,0"><StackPanel x:Name="PlanRows" Margin="0,0,14,0"/></ScrollViewer>
+            <ScrollViewer x:Name="PaneDm" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Margin="0,0,-14,0"><StackPanel Margin="0,0,14,0">
+              <r:Seg Radius="10" Inset="4" Thumb="{StaticResource S600}" HorizontalAlignment="Left" Margin="0,0,0,12"><RadioButton x:Name="DmLive" GroupName="dmkind" Content="Servidores" IsChecked="True"/><RadioButton x:Name="DmBots" GroupName="dmkind" Content="Contra bots"/></r:Seg>
+              <r:Columns x:Name="DmMaps" Gap="10" MinColumn="108"/>
+              <StackPanel x:Name="DmServers">
+              <Grid x:Name="NetDm" Height="104" Margin="0,0,0,10"/>
+              <DockPanel Margin="2,0,0,8"><Button x:Name="LiveAgain" DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Atualizar"/><TextBlock x:Name="LiveNote" Style="{StaticResource Soft}" FontSize="13" VerticalAlignment="Center"/></DockPanel>
+              <r:Columns x:Name="LiveDm" Gap="10" MinColumn="170"/>
+              <TextBlock Text="Seus servidores" Style="{StaticResource H2}" Margin="0,18,0,8"/>
+              <StackPanel x:Name="SrvRows"/>
+              <TextBlock x:Name="SrvEmpty" Style="{StaticResource Soft}" FontSize="13" Margin="0,0,0,10" Text="Joga em outro? Salve aqui e entre com um clique."/>
+              <Grid Margin="0,2,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="8"/><ColumnDefinition Width="1.3*"/></Grid.ColumnDefinitions>
+                <StackPanel><TextBlock Text="Nome" FontWeight="SemiBold" Margin="0,0,0,6"/><TextBox x:Name="SrvName" MaxLength="40" AutomationProperties.Name="Nome do servidor"/></StackPanel><StackPanel Grid.Column="2"><TextBlock Text="Endereço" FontWeight="SemiBold" Margin="0,0,0,6"/><TextBox x:Name="SrvAddress" MaxLength="120" AutomationProperties.Name="Endereço do servidor de DM"/></StackPanel></Grid>
+              <DockPanel Margin="0,8,0,0"><Button x:Name="SrvAdd" DockPanel.Dock="Right" Content="Salvar servidor" Margin="12,0,0,0"/><TextBlock x:Name="SrvHint" Style="{StaticResource Soft}" FontSize="13" VerticalAlignment="Center"/></DockPanel>
+              </StackPanel>
+            </StackPanel></ScrollViewer>
+            <ScrollViewer x:Name="PaneRetake" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Margin="0,0,-14,0"><StackPanel Margin="0,0,14,0">
+              <Grid x:Name="NetRetake" Height="104" Margin="0,0,0,10"/>
+              <DockPanel Margin="2,0,0,8"><Button x:Name="LiveAgain2" DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Atualizar"/><TextBlock x:Name="LiveNote2" Style="{StaticResource Soft}" FontSize="13" VerticalAlignment="Center"/></DockPanel>
+              <r:Columns x:Name="LiveRetake" Gap="10" MinColumn="170"/>
+            </StackPanel></ScrollViewer>
+            <ScrollViewer x:Name="PaneNade" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Margin="0,0,-14,0"><StackPanel Margin="0,0,14,0"><r:Columns x:Name="NadeMaps" Gap="6" MinColumn="76"/><r:Columns x:Name="NadeKinds" Gap="6" MinColumn="126" Margin="0,10,0,12"/><r:Columns x:Name="NadeRows" Gap="10" MinColumn="170"/><TextBlock Style="{StaticResource Soft}" FontSize="13" TextWrapping="Wrap" Margin="2,12,0,0" Text="No console do jogo: noclip para voar, sv_rethrow_last_grenade para repetir a última. Granadas da comunidade CS2-Annotations (licença MIT) e da Valve."/></StackPanel></ScrollViewer>
+          </Grid>
+        </Grid>
+      </DockPanel>
+
       <!-- Otimizacoes: as do jogo e as do Windows -->
       <DockPanel x:Name="PageOtim" Margin="40,14,40,18" Visibility="Collapsed">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
-          <r:Seg x:Name="Tabs" DockPanel.Dock="Right" Radius="10" Inset="4" Thumb="{StaticResource S600}" VerticalAlignment="Top"><RadioButton x:Name="TabGame" GroupName="tab" Content="Só durante o jogo" IsChecked="True"/><RadioButton x:Name="TabWin" GroupName="tab" Content="Fixas no Windows"/></r:Seg>
+          <StackPanel DockPanel.Dock="Right" VerticalAlignment="Top">
+            <r:Seg x:Name="Tabs" Radius="10" Inset="4" Thumb="{StaticResource S600}"><RadioButton x:Name="TabGame" GroupName="tab" Content="Só durante o jogo" IsChecked="True"/><RadioButton x:Name="TabWin" GroupName="tab" Content="Fixas no Windows"/></r:Seg>
+            <Button x:Name="MoreOtim" Style="{StaticResource Link}" HorizontalAlignment="Right" Margin="0,2,0,0" Content="Avançado"/>
+          </StackPanel>
           <StackPanel><TextBlock x:Name="OtimTitle" Text="Otimizações" Style="{StaticResource H1}"/><TextBlock x:Name="OtimSub" Style="{StaticResource Soft}" Margin="0,4,24,0"/></StackPanel>
         </DockPanel>
         <Grid>
-          <DockPanel x:Name="PaneGame">
-            <!-- BuildRows leva para o fim da segunda coluna -->
-            <StackPanel x:Name="Tools" DockPanel.Dock="Bottom" Margin="0,8,0,0">
+          <!-- O resumo: o que entra no jogo e o que o teste achou. As chaves ficam em Avancado -->
+          <ScrollViewer x:Name="PaneSimple" VerticalScrollBarVisibility="Auto" Margin="0,0,-14,0"><StackPanel Margin="0,0,14,0">
+            <StackPanel x:Name="BestOtim"/>
+            <StackPanel x:Name="OnRows"/>
+            <TextBlock x:Name="OffLine" Style="{StaticResource Soft}" FontSize="13" Margin="0,12,0,14"/>
+            <!-- OtimPane leva para o fim da segunda coluna em Avancado -->
+            <StackPanel x:Name="Tools">
               <WrapPanel><Button x:Name="Undo" Content="Desfazer tudo" Margin="0,0,8,6"/><Button x:Name="Shaders" Content="Limpar shaders" Margin="0,0,8,6"/><Button x:Name="Point" Content="Criar ponto de restauração" Margin="0,0,0,6"/></WrapPanel>
-              <TextBlock x:Name="ToolHint" Style="{StaticResource Soft}" FontSize="13" Text="Limpe os shaders depois de atualizar o driver. A primeira partida pode engasgar."/>
+              <TextBlock x:Name="ToolHint" Style="{StaticResource Soft}" FontSize="13"/>
             </StackPanel>
+          </StackPanel></ScrollViewer>
+          <DockPanel x:Name="PaneGame" Visibility="Collapsed">
             <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-14,0"><r:Columns x:Name="Rows" Gap="20" MinColumn="420" Margin="0,0,14,0"/></ScrollViewer>
           </DockPanel>
           <DockPanel x:Name="PanePack" Visibility="Collapsed">
@@ -191,9 +275,13 @@
       <DockPanel x:Name="PageMedir" Margin="40,14,40,18" Visibility="Collapsed">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
           <Button x:Name="ToExport" DockPanel.Dock="Right" VerticalAlignment="Center" Content="Exportar dados do teste"/>
-          <TextBlock Text="Medir FPS" Style="{StaticResource H1}" VerticalAlignment="Center"/>
+          <StackPanel><TextBlock Text="Medir FPS" Style="{StaticResource H1}"/><TextBlock x:Name="MedirSub" Style="{StaticResource Soft}" Margin="0,4,24,0"/></StackPanel>
         </DockPanel>
-        <r:Seg x:Name="Modes" DockPanel.Dock="Top" Radius="10" Inset="4" Thumb="{StaticResource S600}" Margin="0,0,0,14"><RadioButton x:Name="Quick" GroupName="r" Content="Rápida" IsChecked="True"/><RadioButton x:Name="Full" GroupName="r" Content="Precisa"/><RadioButton x:Name="Each" GroupName="r" Content="Uma por uma"/><RadioButton x:Name="Win" GroupName="r" Content="Tela e Windows"/><RadioButton x:Name="Games" GroupName="r" Content="Partidas"/></r:Seg>
+        <!-- Full e Win so aparecem em Avancado -->
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,14">
+          <r:Seg x:Name="Modes" Radius="10" Inset="4" Thumb="{StaticResource S600}"><RadioButton x:Name="Each" GroupName="r" Content="Achar o melhor" IsChecked="True"/><RadioButton x:Name="Quick" GroupName="r" Content="Comparar"/><RadioButton x:Name="Games" GroupName="r" Content="Minhas partidas"/><RadioButton x:Name="Full" GroupName="r" Content="Comparação precisa"/><RadioButton x:Name="Win" GroupName="r" Content="Tela e Windows"/></r:Seg>
+          <Button x:Name="MoreMedir" Style="{StaticResource Link}" VerticalAlignment="Center" Margin="18,0,0,0" Content="Avançado"/>
+        </StackPanel>
         <r:Duel x:Name="Versus" DockPanel.Dock="Top" Base="{StaticResource S900}" Right="{StaticResource C4}" Left="{StaticResource Bone}" Split="0.6" Radius="14"><Grid Margin="30,18,30,16">
           <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*"/><ColumnDefinition Width="0.9*"/><ColumnDefinition Width="1.15*"/></Grid.ColumnDefinitions>
           <StackPanel><TextBlock x:Name="NameOff" Text="Sem otimização" FontWeight="SemiBold" FontSize="16"/><TextBlock x:Name="AvgOff" Style="{StaticResource Number}" Margin="-3,28,0,-6"/><TextBlock x:Name="LowOff" FontWeight="SemiBold"/></StackPanel>
@@ -206,7 +294,7 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-14,0"><StackPanel x:Name="History" Margin="0,0,14,0"/></ScrollViewer>
           </DockPanel>
           <DockPanel x:Name="EachPanel" Visibility="Collapsed">
-            <StackPanel x:Name="EachButtons" DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,14,0,0" Visibility="Collapsed"><Button x:Name="UseBest" Content="Ligar só o que ajudou"/><Button x:Name="Again" Margin="8,0,0,0"/></StackPanel>
+            <StackPanel x:Name="EachButtons" DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,14,0,0" Visibility="Collapsed"><Button x:Name="Retest" Content="Testar de novo" Margin="0,0,8,0"/><Button x:Name="Again"/></StackPanel>
             <TextBlock x:Name="EachNote" DockPanel.Dock="Bottom" Style="{StaticResource Soft}" FontSize="13" Margin="0,12,0,0"/>
             <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,4,-14,0"><StackPanel x:Name="EachRows" Margin="0,0,14,0"/></ScrollViewer>
           </DockPanel>
@@ -233,13 +321,17 @@
           <StackPanel VerticalAlignment="Center"><TextBlock x:Name="Summary" FontWeight="Bold" FontSize="16" TextTrimming="CharacterEllipsis"/>
             <StackPanel Orientation="Horizontal"><TextBlock x:Name="SummaryHint" Foreground="{StaticResource S400}" FontSize="13" VerticalAlignment="Center" Margin="0,3,10,3"/><Button x:Name="ToOtim" Style="{StaticResource Link}" FontSize="13" Content="Ver o que muda"/></StackPanel></StackPanel>
         </DockPanel>
+        <DockPanel x:Name="BarTrain" Visibility="Collapsed">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><Button x:Name="TrainAlt" VerticalAlignment="Center" MinHeight="48" Margin="12,0,8,0"/><Button x:Name="TrainGo" Style="{StaticResource Main}" Margin="4,0,0,0"/></StackPanel>
+          <StackPanel VerticalAlignment="Center"><TextBlock x:Name="TrainLine" FontWeight="Bold" FontSize="16" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="TrainHint" Style="{StaticResource Soft}" FontSize="13" Margin="0,3,0,0"/></StackPanel>
+        </DockPanel>
         <DockPanel x:Name="BarPack" Visibility="Collapsed">
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><Button x:Name="PackAlt" VerticalAlignment="Center" MinHeight="48" Margin="12,0,8,0"/><Button x:Name="PackGo" Style="{StaticResource Main}" Margin="4,0,0,0"/></StackPanel>
           <Border x:Name="PackClipBox" Background="{StaticResource S950}" CornerRadius="10" Padding="14,0" Height="60" VerticalAlignment="Center" Margin="0,0,20,0"><StackPanel x:Name="PackClip" Orientation="Horizontal" VerticalAlignment="Center"/></Border>
           <StackPanel VerticalAlignment="Center"><TextBlock x:Name="PackLine" FontWeight="Bold" FontSize="16"/><TextBlock x:Name="PackHint" Style="{StaticResource Soft}" FontSize="13" Margin="0,3,0,0"/></StackPanel>
         </DockPanel>
         <DockPanel x:Name="BarMedir" Visibility="Collapsed">
-          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><StackPanel x:Name="MeterBox" Orientation="Horizontal" Margin="12,0,8,0"><TextBlock Text="Medir minhas partidas" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/><CheckBox x:Name="Meter" IsChecked="True" AutomationProperties.Name="Medir minhas partidas"/></StackPanel><Button x:Name="Bench" Style="{StaticResource Main}" Content="Começar" Margin="12,0,0,0"/></StackPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><StackPanel x:Name="MeterBox" Orientation="Horizontal" Margin="12,0,8,0"><TextBlock Text="Medir minhas partidas" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/><CheckBox x:Name="Meter" IsChecked="True" AutomationProperties.Name="Medir minhas partidas"/></StackPanel><Button x:Name="Bench" Style="{StaticResource Main}" Content="Começar" Margin="12,0,0,0"/><Button x:Name="UseBest" Style="{StaticResource Main}" Content="Usar o melhor" Margin="12,0,0,0" Visibility="Collapsed"/></StackPanel>
           <Border x:Name="BenchClipBox" Background="{StaticResource S950}" CornerRadius="10" Padding="14,0" Height="60" VerticalAlignment="Center" Margin="0,0,20,0" Visibility="Collapsed"><StackPanel x:Name="BenchClip" Orientation="Horizontal" VerticalAlignment="Center"/></Border>
           <StackPanel VerticalAlignment="Center"><TextBlock x:Name="BenchLine" FontWeight="Bold" FontSize="16"/><TextBlock x:Name="BenchHint" Style="{StaticResource Soft}" FontSize="13" Margin="0,3,0,0"/></StackPanel>
         </DockPanel>
@@ -259,6 +351,14 @@
         <TextBlock Style="{StaticResource Soft}" Margin="0,12,0,24" Text="Dá para voltar: Desfazer, nesta página, e reiniciar o PC."/>
         <StackPanel Orientation="Horizontal"><Button x:Name="AskNo" Content="Voltar" MinHeight="48"/><Button x:Name="AskYes" MinHeight="48" Margin="8,0,0,0" Foreground="{StaticResource Ember}"/></StackPanel>
       </StackPanel></Border>
+      <!-- Usar o melhor: a lista do que muda, antes de mudar -->
+      <Border x:Name="Best" Visibility="Collapsed" Width="600" MaxHeight="620" VerticalAlignment="Center" HorizontalAlignment="Center" Background="{StaticResource S850}" CornerRadius="16" Padding="32,24,32,28"><DockPanel>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource H1}" FontSize="36" LineHeight="38" Text="O melhor para este PC"/>
+        <TextBlock x:Name="BestLead" DockPanel.Dock="Top" Style="{StaticResource Soft}" Margin="0,8,0,0"/>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,20,0,0"><Button x:Name="BestYes" Style="{StaticResource Main}" FontSize="24" Height="56" Content="Usar o melhor"/><Button x:Name="BestNo" Content="Voltar" MinHeight="56" Margin="8,0,0,0"/></StackPanel>
+        <TextBlock x:Name="BestFoot" DockPanel.Dock="Bottom" Style="{StaticResource Soft}" FontSize="13" Margin="0,14,0,0"/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-14,0"><StackPanel x:Name="BestRows" Margin="0,0,14,0"/></ScrollViewer>
+      </DockPanel></Border>
       <Border x:Name="Side" Width="600" HorizontalAlignment="Right" Background="{StaticResource S850}" CornerRadius="16,0,0,16"><Grid Margin="32,22,32,28">
         <Button x:Name="SideClose" HorizontalAlignment="Right" VerticalAlignment="Top" Content="Fechar" Panel.ZIndex="1"/>
         <DockPanel x:Name="SideLog">

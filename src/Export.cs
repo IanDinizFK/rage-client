@@ -104,7 +104,7 @@ namespace Rage
             }).ToList();
         }
         static object Figure(string s) { double v; return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) ? N(v) : null; }
-        static object Vram(string card)
+        internal static object Vram(string card)
         {
             using (var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"))
                 foreach (string n in k.GetSubKeyNames().Where(n => Regex.IsMatch(n, @"^\d{4}$")))
@@ -146,7 +146,7 @@ namespace Rage
         }
 
         // ------------------------------------------------------------ Raio-X e ajustes
-        static readonly string[] Plain = { "Memória", "Quantidade de memória", "Placa de vídeo", "Driver de vídeo", "Resizable BAR", "Agendamento de GPU (HAGS)", "Modo de Jogo", "Gravação em segundo plano", "Programas que abrem com o Windows", "Espaço no disco do CS2",
+        static readonly string[] Plain = { "Memória", "Quantidade de memória", "Placa de vídeo", "Memória do vídeo integrado", "Driver de vídeo", "Resizable BAR", "Agendamento de GPU (HAGS)", "Modo de Jogo", "Gravação em segundo plano", "Programas que abrem com o Windows", "Espaço no disco do CS2",
             "Modo de tela", "NVIDIA Reflex", "Opção -threads", "Opções sem efeito no FPS", "Programas de terceiros", "Instalação", "VBS", "Integridade da memória" };
         static readonly string[] Unrelated = { "TPM 2.0", "Secure Boot", "Windows", "Monitor principal", "Outro monitor" }; // nao mexe com FPS, ou ja esta em outro campo
         /// Texto so dos itens conhecidos. Item novo entra com o estado e sem o texto, ate alguem conferir o que ele pode mostrar.
@@ -172,6 +172,7 @@ namespace Rage
         }
         static object Driver()
         {
+            if (!Nvidia.Present()) return D("semPlacaNvidia", true);
             using (var nv = new Nvidia())
             {
                 var l = Nvidia.Table.Select(t => new { Name = t[2], Want = "=" + t[1], Now = Try(() => nv.Read((uint)t[0])) }).ToList(); // "=valor", default ou none (nada definido no perfil do CS2)
