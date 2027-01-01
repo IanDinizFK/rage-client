@@ -639,12 +639,19 @@ namespace Rage
         /// O Reflex so e ligado se estava desligado, para nao tirar o "Ligado + Boost" de quem escolheu.
         public static Dictionary<string, string> Changes(string text, string preset, string screen)
         {
+            bool small = Small(text);
             return Changes(preset, screen).Where(kv =>
             {
+                if (small && kv.Key.StartsWith("setting.defaultres")) return false;
                 string old = Get(text, kv.Key); if (old == null || old == kv.Value) return false;
                 if (kv.Key == "setting.r_low_latency") return old == "0";
                 return preset != "desempenho" || !Heavier(text, kv);
             }).ToDictionary(kv => kv.Key, kv => kv.Value);
+        }
+        /// Ja joga em 4:3 ou 5:4 com a resolucao da esticada ou menor: trocar so deixaria mais pesado.
+        public static bool Small(string text)
+        {
+            int w, h; return int.TryParse(Get(text ?? "", "setting.defaultres"), out w) && int.TryParse(Get(text ?? "", "setting.defaultresheight"), out h) && h > 0 && w * 10 <= h * 14 && w * h <= StretchW * StretchH;
         }
         static Regex Line(string key) { return new Regex("(\"" + Regex.Escape(key) + "\"\\s+\")([^\"]*)(\")", RegexOptions.IgnoreCase); }
         public static string Get(string text, string key) { var m = Line(key).Match(text); return m.Success ? m.Groups[2].Value : null; }
@@ -852,7 +859,7 @@ namespace Rage
         // ---------------------------------------------------------------- Uma por uma
         public class Trial { public string Id, Name; public Options O; }
         /// Cada otimizacao sozinha, contra tudo desligado.
-        public static List<Trial> Trials(bool nvidia, bool pin, bool power, bool quiet, bool shared = false)
+        public static List<Trial> Trials(bool nvidia, bool pin, bool power, bool quiet, bool shared = false, bool flat = true)
         {
             var l = new List<Trial>();
             Action<bool, string, string, Action<Options>> add = (ok, id, name, set) => { if (!ok) return; var o = Options.None(); set(o); l.Add(new Trial { Id = id, Name = name, O = o }); };
@@ -863,7 +870,7 @@ namespace Rage
             add(nvidia, "Nvidia", "Driver NVIDIA", o => o.Nvidia = true);
             add(power, "Power", "Energia no máximo", o => o.Power = true);
             add(shared, "PowerCap", "CPU até 3 GHz, sobra energia para o vídeo", o => o.Power = o.Cap = true);
-            add(shared, "PowerFlat", "CPU sem turbo, sobra energia para o vídeo", o => o.Power = o.Flat = true);
+            add(shared && flat, "PowerFlat", "CPU sem turbo, sobra energia para o vídeo", o => o.Power = o.Flat = true);
             add(quiet, "Background", "Afastar outros programas", o => o.Background = true);
             return l;
         }
@@ -871,8 +878,10 @@ namespace Rage
         {
             bool nv = Nvidia.Present(); if (nv) try { using (new Nvidia()) { } } catch { nv = false; }
             var cores = Cpu.Topology();
-            return Trials(nv, Cpu.Reserved(cores).Count > 0, Cpu.SmallCache().Count == 0, Cpu.Quiet(cores).Count > 0, Checkup.Shared());
+            return Trials(nv, Cpu.Reserved(cores).Count > 0, Cpu.SmallCache().Count == 0, Cpu.Quiet(cores).Count > 0, Checkup.Shared(), FlatWorth(Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "~MHz", 0) as int? ?? 0));
         }
+        /// Sem turbo a CPU fica no clock base. Com base baixa (5700U, 1,8 GHz) o FPS caiu 21%: nem vale testar. 0 = nao deu para ler.
+        public static bool FlatWorth(int mhz) { return mhz == 0 || mhz >= 2500; }
         /// Segunda bateria: tela e Windows. full = o jogador ja usa tela cheia.
         public static List<Trial> TrialsWindows(bool full, bool stretch, bool dvr, bool calm)
         {
@@ -888,8 +897,8 @@ namespace Rage
         }
         public static List<Trial> TrialsWindowsHere()
         {
-            string f = Game.VideoFile();
-            return TrialsWindows(f != null && Video.Get(File.ReadAllText(f), "setting.fullscreen") == "1", Checkup.HasMode(Video.StretchW, Video.StretchH), WinReg.DvrOn(), true);
+            string f = Game.VideoFile(), v = f == null ? null : File.ReadAllText(f);
+            return TrialsWindows(v != null && Video.Get(v, "setting.fullscreen") == "1", !Video.Small(v) && Checkup.HasMode(Video.StretchW, Video.StretchH), WinReg.DvrOn(), true);
         }
         static readonly string[] Pins = { "Soft", "Affinity", "SoftT", "AffinityT" }; // da mais leve para a mais pesada
         /// O que vale medir de novo: o que ajudou. Se prender os nucleos ajudou de algum jeito, entram os quatro.
@@ -1238,7 +1247,7 @@ namespace Rage
         {
             string f = Game.VideoFile();
             if (f == null) throw new Exception("configuração de vídeo não encontrada. Abra o CS2 uma vez");
-            if (o.Screen == "esticada" && !Checkup.HasMode(Video.StretchW, Video.StretchH)) throw new Exception("o monitor não aceita " + Video.StretchW + " x " + Video.StretchH);
+            if (o.Screen == "esticada" && !Video.Small(File.ReadAllText(f)) && !Checkup.HasMode(Video.StretchW, Video.StretchH)) throw new Exception("o monitor não aceita " + Video.StretchW + " x " + Video.StretchH);
             string text = File.ReadAllText(f), next = text;
             var u = new Undo("video", "@path", f);
             foreach (var kv in Video.Changes(text, o.Preset, o.Screen))

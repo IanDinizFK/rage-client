@@ -49,7 +49,7 @@ namespace Rage
         static readonly string[][] Screens = {
             new[] { "TelaManter", "manter", "Não mexe na resolução nem no modo de tela." },
             new[] { "TelaCheia", "cheia", "O CS2 abre em tela cheia, na sua resolução." },
-            new[] { "TelaEsticada", "esticada", "O CS2 abre em 1280 x 960, tela cheia. Se aparecerem barras pretas, escolha Tela inteira em Ajustar tamanho e posição, no painel da placa de vídeo." } };
+            new[] { "TelaEsticada", "esticada", "O CS2 abre em 1280 x 960, tela cheia. Se você já joga em 4:3 menor, a sua resolução fica. Se aparecerem barras pretas, escolha Tela inteira em Ajustar tamanho e posição, no painel da placa de vídeo." } };
         static readonly string[][] Colors = {
             new[] { "CorManter", "0", "Não mexe nas cores. As outras opções pedem placa NVIDIA." }, new[] { "Cor65", "65", "Um pouco mais vivas. Só em placa NVIDIA." }, new[] { "Cor80", "80", "Bem vivas, os inimigos destacam mais. Só em placa NVIDIA." }, new[] { "Cor100", "100", "No máximo da placa. Só em placa NVIDIA." } };
 
